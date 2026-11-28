@@ -4270,12 +4270,23 @@ function WeightRepsInput({ exercise, style, bodyweight, last, onLog, nextSetNumb
     : null;
   // The suggestion follows what was just lifted: once a working set is logged this workout, the next set is judged from
   // that set (so lifting more than the suggestion moves the suggestion), not from the last workout.
-  const suggestion = mostRecentLogged && mostRecentLogged.weight != null && mostRecentLogged.reps != null && !mostRecentLogged.durationSeconds
+  const suggestionTotal = mostRecentLogged && mostRecentLogged.weight != null && mostRecentLogged.reps != null && !mostRecentLogged.durationSeconds
     ? (() => {
       const s2 = suggestNextWeight(exercise, { ...mostRecentLogged, isBodyweight: mostRecentLogged.isBodyweight }, style, 0);
       return s2 && s2.weight === Math.round(mostRecentLogged.weight / 5) * 5 ? { ...s2, note: 'Same as your last set' } : s2;
     })()
     : suggestNextWeight(exercise, last, style, last?.daysSince);
+  // On a bodyweight lift (dips, pull-ups) the box is the weight ADDED to bodyweight, but logged sets store bodyweight + added.
+  // Judge the suggestion from the added part only (a set of "BW x 15" at an older, lighter bodyweight is zero added), so it
+  // never says "185 lb" to someone who weighs more than that. No added weight and nothing to progress = no suggestion.
+  const suggestion = (() => {
+    if (!useBodyweight) return suggestionTotal;
+    const src = mostRecentLogged && mostRecentLogged.reps != null && !mostRecentLogged.durationSeconds ? mostRecentLogged : last;
+    if (!src || src.weight == null || src.reps == null) return null;
+    const added = src.isBodyweight ? Math.max(0, src.weight - (bodyweight || 0)) : 0;
+    const s3 = suggestNextWeight(exercise, { ...src, weight: added, isBodyweight: true }, style, mostRecentLogged ? 0 : last?.daysSince);
+    return s3 && s3.weight > 0 ? s3 : null;
+  })();
   // Starts from the last/suggested weight for this exercise (or 0 if
   // there's no history yet), and from 8 reps — the middle of a typical
   // working-set rep range. Weight/reps then carry over set-to-set, so a
@@ -4484,7 +4495,7 @@ function WeightRepsInput({ exercise, style, bodyweight, last, onLog, nextSetNumb
     `Target ${exercise.sets}×${exercise.reps}`,
     rmTarget && `Aim ${rmTarget.low}–${rmTarget.high} lb`,
     last && `Last ${last.isBodyweight ? bwLabel(last.weight, bodyweight) : shownW(last.weight)}×${last.durationSeconds ? `${last.durationSeconds}s` : (last.reps ?? '—')}`,
-    warmNow ? `Warm-up set, then ${shownW(workingW)}` : suggestion && `Try ${shownW(suggestion.weight)}`,
+    warmNow ? `Warm-up set, then ${shownW(workingW)}` : suggestion && (useBodyweight ? `Try +${suggestion.weight} lb` : `Try ${shownW(suggestion.weight)}`),
   ].filter(Boolean);
 
   const boxClass = 'w-full rounded-md pl-1.5 pr-7 py-2.5 text-base outline-none text-center';
