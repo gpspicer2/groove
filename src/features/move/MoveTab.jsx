@@ -369,6 +369,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
   const [programSession, setProgramSession] = useState(null);
   const [aerobicSession, setAerobicSession] = useState(null); // a program cardio session being set up (weight loss)
   const [autoStart, setAutoStart] = useState(false);
+  const [quickLog, setQuickLog] = useState(false);
   // "How's your body today?" asked before a suggested lifting workout; the answer shapes the picks.
   const { injuries: allInjuries } = useInjuries(user?.id);
   const injuries = activeInjuries(allInjuries);
@@ -617,6 +618,45 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
     setAutoStart(true);
     scrollAppToTop();
   }
+  // "Quick Log": one tap on a usual cardio activity (a walk, a run) starts the workout with it already chosen, so the next thing
+  // you see is the minutes box. Walking, running, cycling and hiking default to The Great Outdoors; anything else keeps the place
+  // already chosen.
+  const OUTDOOR_ACTIVITY_RE = /walk|jog|run|cycl|bik|hik/i;
+  function beginQuickAerobic(name) {
+    setPlanning(null);
+    setStartingPlan(null);
+    setSelectedDate(todayLocalISO());
+    setCleanSlate(false);
+    if (OUTDOOR_ACTIVITY_RE.test(name)) setSelectedLocation('The Great Outdoors');
+    else if (!selectedLocation) setSelectedLocation('At the Gym');
+    setMovementMode('Aerobic');
+    setSelectedActivities([name]);
+    setAerobicSession(null);
+    setSelectedGroups([]);
+    setSelectedStyle('');
+    setProgramSession(null);
+    setQuickLog(true);
+    scrollAppToTop();
+  }
+  useEffect(() => {
+    if (!quickLog || loading) return;
+    if (activeWorkoutId) { setQuickLog(false); return; }
+    if (movementMode === 'Aerobic' && selectedActivities.length > 0 && selectedLocation) {
+      setQuickLog(false);
+      startWorkout();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickLog, loading, movementMode, selectedActivities, selectedLocation]);
+  // The member's most-logged cardio activities from their recent workouts (Walking when there is no history yet).
+  const quickAerobicNames = (() => {
+    const done = new Set(completedWorkouts.map((w) => w.id));
+    const counts = {};
+    sets.forEach((x) => {
+      if (x.movementType === 'aerobic' && done.has(x.workoutId) && x.exerciseName && x.exerciseName !== WARMUP_AEROBIC_PLACEHOLDER && !/warm-?up/i.test(x.exerciseName)) counts[x.exerciseName] = (counts[x.exerciseName] || 0) + 1;
+    });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([n]) => n).slice(0, 3);
+    return top.length ? top : ['Walking'];
+  })();
   function dismissStarter() {
     try { localStorage.setItem('groove:starterDismissed', '1'); } catch { /* storage blocked */ }
     setStarterGone(true);
@@ -1686,6 +1726,14 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
               {aerobicSession.intervals && <div style={{ color: TEXT_SOFT }} className="text-sm leading-snug">{intervalLine(aerobicSession)}</div>}
               <div style={{ color: TEXT_SOFT }} className="text-sm leading-snug">Pick any activity you enjoy that keeps you in this range.</div>
             </>)}
+          </div>
+        )}
+        {!planning && !startingPlan && !movementMode && !aerobicSession && (
+          <div className="mb-2 flex items-center justify-center gap-1.5 flex-wrap">
+            <span style={{ color: TEXT_SOFT }} className="text-[13px]">Quick Log</span>
+            {quickAerobicNames.map((n) => (
+              <button key={n} onClick={() => beginQuickAerobic(n)} style={{ background: INK_2, color: SKY, border: `1px solid ${SKY}` }} className="rounded-full px-3 py-1.5 text-sm font-medium">{n}</button>
+            ))}
           </div>
         )}
         <StartWorkout
