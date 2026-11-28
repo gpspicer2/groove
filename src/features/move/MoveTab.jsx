@@ -1432,6 +1432,15 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
     setAddingExerciseToId(null);
   }
 
+  // "Log & Finish" on a one-activity cardio workout: the set is saved first, then the workout finishes once it shows up in `sets`.
+  const [finishSoon, setFinishSoon] = useState(false);
+  useEffect(() => {
+    if (finishSoon && activeWorkoutId && sets.some((x) => x.workoutId === activeWorkoutId)) {
+      setFinishSoon(false);
+      finishWorkout();
+    }
+  });
+
   async function finishWorkout() {
     // A workout with nothing logged would just clutter History as "0 exercises".
     if (!sets.some((s) => s.workoutId === activeWorkoutId)) {
@@ -1629,6 +1638,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
           onReorderWarmupDrill={reorderWarmupDrill}
           onRemoveExercise={removeExercise}
           onFinish={finishWorkout}
+          onFinishSoon={() => setFinishSoon(true)}
           onDiscard={() => discardWorkout(true)}
         />
       ) : (
@@ -2494,7 +2504,7 @@ function ActiveWorkout({
   onLogSet, onDeleteSet, onUpdateSet, onReplace, onNewSuggestion, onMoveGroup, onReorderGroup, onPairExisting, onPairNew, onPairCardio, onUnpair,
   onAddExercise, onAddSuperset, onAddAerobic, onAddFlexibility, onAddStretch, onAddWarmup,
   onAddWarmupDrill, onRenameWarmupDrill, onRemoveWarmupDrill, onReorderWarmupDrill,
-  onRemoveExercise, onFinish, onDiscard, onProgress,
+  onRemoveExercise, onFinish, onFinishSoon, onDiscard, onProgress,
 }) {
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState(false);
@@ -2692,6 +2702,12 @@ function ActiveWorkout({
   const groups = groupPlan(exercises);
   // The warm-up parts (aerobic + dynamic drills) fold into one row; they open on tap, or when one is the active card.
   const warmupEndGi = groups.findIndex((g) => g[0].type === 'warmup');
+  // A one-activity cardio workout (a walk, a run) opens its card right away: the only thing to do is type the minutes.
+  useEffect(() => {
+    if (activeGroupKey == null && groups.length === 1 && groups[0].length === 1 && groups[0][0].type === 'aerobic' && groups[0][0].name !== WARMUP_AEROBIC_PLACEHOLDER) {
+      setActiveGroupKey(`aerobic-${groups[0][0].name}`);
+    }
+  });
   const warmupKeys = warmupEndGi >= 0 ? groups.slice(0, warmupEndGi + 1).map((g) => `${g[0].type || 'ex'}-${g[0].name}`) : [];
   const warmupShown = warmupOpen || warmupKeys.some((k) => activeGroupKey && String(activeGroupKey).startsWith(k));
   // An exercise counts as complete once it's ticked, or its target sets are logged
@@ -2979,6 +2995,7 @@ function ActiveWorkout({
                   onDone={() => { markDone(groupKey); advanceFrom(gi); }}
                   onUndo={isDone ? () => unmarkDone(groupKey) : null}
                   onQuickAdd={canQuickAddAerobic ? (name, intensity, minutes) => submitQuickAerobic(name, intensity, minutes, (groups[gi + 1]?.[0].index) ?? exercises.length) : null}
+                  onFinishSoon={groups.length === 1 && ex.type === 'aerobic' && loggedSets.length === 0 && ex.name !== WARMUP_AEROBIC_PLACEHOLDER ? onFinishSoon : null}
                 />
               );
             } else if (ex.type === 'flexibility') {
@@ -5564,7 +5581,7 @@ function WarmupCard({ index, exercise, loggedSets = [], onLogSet, onDeleteSet, o
   );
 }
 
-function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, onLogSet, onDeleteSet, onOpenSwap, onRemove, onChooseActivity, hrZones, isActive, onActivate, onCollapse, onQuickAdd, isDone, onDone, onUndo, onMoveUp, onMoveDown }) {
+function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, onLogSet, onDeleteSet, onOpenSwap, onRemove, onChooseActivity, hrZones, isActive, onActivate, onCollapse, onQuickAdd, isDone, onDone, onUndo, onMoveUp, onMoveDown, onFinishSoon }) {
   const [light, setLight] = useState('');
   const [moderate, setModerate] = useState('');
   const [vigorous, setVigorous] = useState('');
@@ -5729,11 +5746,21 @@ function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, on
             className="flex-1 min-w-0 rounded-md px-2 py-2 text-sm outline-none text-center"
           />
         )}
+        {onFinishSoon && (
+          <button
+            onClick={() => { handleLog(); onFinishSoon(); }}
+            disabled={!canLog}
+            style={{ background: canLog ? SKY : INK_3, color: canLog ? INK : TEXT_SOFT }}
+            className="shrink-0 rounded-md py-2 px-3 text-sm font-medium flex items-center justify-center gap-1"
+          >
+            <Check size={14} /> Log &amp; Finish
+          </button>
+        )}
         <button
           onClick={handleLog}
           disabled={!canLog}
-          style={{ background: canLog ? SKY : INK_3, color: canLog ? INK : TEXT_SOFT }}
-          className={`${movementType === 'flexibility' ? 'flex-1' : 'w-24 shrink-0'} rounded-md py-2 text-sm font-medium flex items-center justify-center gap-1`}
+          style={onFinishSoon ? { background: INK_3, color: canLog ? PAPER : TEXT_SOFT } : { background: canLog ? SKY : INK_3, color: canLog ? INK : TEXT_SOFT }}
+          className={`${movementType === 'flexibility' ? 'flex-1' : onFinishSoon ? 'shrink-0 px-3' : 'w-24 shrink-0'} rounded-md py-2 text-sm font-medium flex items-center justify-center gap-1`}
         >
           <Plus size={14} /> Log
         </button>
