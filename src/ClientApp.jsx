@@ -60,11 +60,13 @@ export default function ClientApp() {
   // and say so after coming back from Strava's sign-in page.
   const [stravaNote, setStravaNote] = useState('');
   useEffect(() => {
-    const p = new URLSearchParams(window.location.search).get('strava');
+    const q = new URLSearchParams(window.location.search);
+    const p = q.get('strava');
     if (!p) return;
-    setStravaNote(p === 'connected' ? 'Strava is connected. Your recent workouts are coming in.' : p === 'denied' ? 'Strava wasn’t connected.' : 'Something went wrong connecting Strava. Try again from Account.');
+    const why = q.get('why');
+    setStravaNote(p === 'connected' ? 'Strava is connected. Your recent workouts are coming in.' : p === 'denied' ? 'Strava wasn’t connected.' : `Something went wrong connecting Strava. Try again from Account.${why ? ` (${why})` : ''}`);
     window.history.replaceState({}, '', window.location.pathname);
-    const t = setTimeout(() => setStravaNote(''), 6000);
+    const t = setTimeout(() => setStravaNote(''), p === 'error' ? 20000 : 6000);
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
