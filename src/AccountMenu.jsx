@@ -20,7 +20,6 @@ import InjurySheet from './features/injury/InjurySheet';
 import ExperienceSheet from './features/experience/ExperienceSheet';
 import { useExperience } from './features/experience/useExperience';
 import { useInjuries, activeInjuries } from './features/injury/injuries';
-import StravaRow from './features/strava/StravaRow';
 import GoogleRow from './auth/GoogleRow';
 import InviteRow from './features/invite/InviteRow';
 import { VO2maxEstimator, OneRMEstimator } from './features/baseline/FitnessEstimates';
@@ -784,8 +783,6 @@ function SettingsSection({ userId, onChangePassword, onPaymentInfo }) {
           </button>
 
           <GoogleRow />
-
-          <StravaRow />
 
           <DeletedWorkoutsSection userId={userId} />
         </div>
