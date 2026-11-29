@@ -47,7 +47,12 @@ async function listActivities(token, afterUnix) {
   const out = [];
   for (let page = 1; page <= 5; page += 1) {
     const res = await fetch(`${API}/athlete/activities?after=${afterUnix}&per_page=100&page=${page}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) { let m = ''; try { m = (await res.json())?.message || ''; } catch { /* not JSON */ } throw new Error(`activities ${res.status}: ${m}`); }
+    if (!res.ok) {
+      let m = ''; try { m = JSON.stringify(await res.json()).slice(0, 140); } catch { /* not JSON */ }
+      let me = '';
+      try { const r2 = await fetch(`${API}/athlete`, { headers: { Authorization: `Bearer ${token}` } }); me = ` | profile check ${r2.status}`; } catch { me = ' | profile check failed'; }
+      throw new Error(`activities ${res.status}: ${m}${me}`);
+    }
     const rows = await res.json();
     out.push(...rows);
     if (rows.length < 100) break;
