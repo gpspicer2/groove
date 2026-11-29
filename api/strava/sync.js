@@ -12,12 +12,13 @@ export default async function handler(req, res) {
     console.error('strava sync failed', err);
     // Say what is actually wrong: a revoked or expired connection needs a fresh sign-in, a busy Strava just needs a pause.
     const msg = String(err && err.message || '');
-    if (/401|403|authorization|invalid|revoked|bad request/i.test(msg)) {
-      return res.status(401).json({ error: 'Strava needs you to sign in again. Tap Disconnect, then Connect Strava.' });
+    const detail = msg.slice(0, 160);
+    if (/rate limit|429/i.test(msg)) {
+      return res.status(429).json({ error: `Strava is busy right now. Try again in a few minutes. (${detail})` });
     }
-    if (/429|rate limit/i.test(msg)) {
-      return res.status(429).json({ error: 'Strava is busy right now. Try again in a few minutes.' });
+    if (/^(token|activities) (400|401|403)/i.test(msg)) {
+      return res.status(401).json({ error: `Strava needs you to sign in again. Tap Disconnect, then Connect Strava. (${detail})` });
     }
-    res.status(500).json({ error: 'Couldn’t reach Strava. Try again in a moment.' });
+    res.status(500).json({ error: `Couldn’t reach Strava. Try again in a moment. (${detail})` });
   }
 }

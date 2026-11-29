@@ -31,7 +31,7 @@ async function tokenRequest(params) {
     body: new URLSearchParams({ client_id: process.env.STRAVA_CLIENT_ID, client_secret: process.env.STRAVA_CLIENT_SECRET, ...params }).toString(),
   });
   const json = await res.json();
-  if (!res.ok) throw new Error(json?.message || `Strava error ${res.status}`);
+  if (!res.ok) throw new Error(`token ${res.status}: ${json?.message || 'refused'}${json?.errors ? ' ' + JSON.stringify(json.errors) : ''}`);
   return json;
 }
 export const exchangeCode = (code) => tokenRequest({ grant_type: 'authorization_code', code });
@@ -47,7 +47,7 @@ async function listActivities(token, afterUnix) {
   const out = [];
   for (let page = 1; page <= 5; page += 1) {
     const res = await fetch(`${API}/athlete/activities?after=${afterUnix}&per_page=100&page=${page}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new Error(`Strava activities error ${res.status}`);
+    if (!res.ok) { let m = ''; try { m = (await res.json())?.message || ''; } catch { /* not JSON */ } throw new Error(`activities ${res.status}: ${m}`); }
     const rows = await res.json();
     out.push(...rows);
     if (rows.length < 100) break;

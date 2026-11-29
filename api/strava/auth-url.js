@@ -11,7 +11,7 @@ export default async function handler(req, res) {
     client_id: process.env.STRAVA_CLIENT_ID,
     redirect_uri: redirectUri(req),
     response_type: 'code',
-    approval_prompt: 'auto',
+    approval_prompt: 'force',
     scope: 'read,activity:read_all',
     state: signState(user.id),
   });
