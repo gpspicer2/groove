@@ -1,5 +1,16 @@
 # Nightly Log
 
+## 2026-11-30
+
+**Fixed:** nothing needed fixing tonight.
+
+**Design tweaks:** none.
+
+**Found but left for Greg:**
+- Same as before: novice race plans overshoot their own weekly mileage in hard-day weeks (25 of 168 plan layouts jump more than about 12% over the week before). Still waiting on your OK to cap the hard day for novices.
+
+**Checked all good:** no undefined names (lint), build passes, 8 api functions (Strava's 4 are gone, so there is room for 4 more), 540 suggested workouts and 1,260 program weeks clean, chest days lead with bench and leg days with a squat, every coach tab in light and dark, Move flows (add exercise, New Suggestion count, program start, contest builder, history minutes edit, Android Back, drop-downs and One Side), and the Account sheet no longer mentions Strava. Two of my own test scripts needed fixing for the new Quick Log row (it shifted things down); the app itself was fine.
+
 ## 2026-11-23
 **Fixed:** nothing needed tonight. No new problems turned up.
 
