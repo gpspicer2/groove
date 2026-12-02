@@ -2528,6 +2528,10 @@ function workoutGuide(workout) {
     return { title: null, lines: ['Roll slowly and pause 20–30 sec on tender spots. Open a roll and tap ⓘ for how.'] };
   }
   const cfg = STYLE_CONFIG[workout.style];
+  // A clean slate is yours to build: no "Suggested: ..." line, just where to start.
+  if ((workout.movementMode === 'Resistance' || workout.movementMode === 'Combined') && isCleanSlateWorkout(workout.id)) {
+    return { title: null, lines: ['Clean slate: tap Add to Workout to pick your first exercise.'] };
+  }
   if ((workout.movementMode === 'Resistance' || workout.movementMode === 'Combined') && cfg?.suggest) {
     const lines = [`Suggested: ${cfg.suggest}`];
     try {
