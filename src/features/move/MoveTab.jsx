@@ -2530,7 +2530,7 @@ function workoutGuide(workout) {
   const cfg = STYLE_CONFIG[workout.style];
   // A clean slate is yours to build: no "Suggested: ..." line, just where to start.
   if ((workout.movementMode === 'Resistance' || workout.movementMode === 'Combined') && isCleanSlateWorkout(workout.id)) {
-    return { title: null, lines: ['Clean slate: tap Add to Workout to pick your first exercise.'] };
+    return { title: null, lines: ['Clean slate: add your first exercise below.'] };
   }
   if ((workout.movementMode === 'Resistance' || workout.movementMode === 'Combined') && cfg?.suggest) {
     const lines = [`Suggested: ${cfg.suggest}`];
@@ -2926,7 +2926,7 @@ function ActiveWorkout({
         </div>
       )}
 
-      <SwipeHint id="exercises">Tip: tap the ⋯ on an exercise to swap or remove it, or tap Reorder to drag them around.</SwipeHint>
+      {groups.some((g) => g[0].type !== 'warmup' && g[0].name !== WARMUP_AEROBIC_PLACEHOLDER) && <SwipeHint id="exercises">Tip: tap the ⋯ on an exercise to swap or remove it, or tap Reorder to drag them around.</SwipeHint>}
       <div className="space-y-3 mb-4">
         {canQuickAddAerobic && !addMenuOpen && groups.length > 0 && !isAerobicGroup(groups[0]) && (
           <QuickAerobicButton
@@ -3196,28 +3196,31 @@ function ActiveWorkout({
       {addMenuOpen ? (
         addMode === null ? (
           <div style={{ background: INK_2 }} className="rounded-md px-4 py-3 mb-4 groove-ease-in">
-            <div style={{ color: TEXT_SOFT }} className="text-sm mb-2 text-center">Add what to your workout?</div>
-            <div className="space-y-2">
+            <div className="flex items-center justify-between mb-2">
+              <span style={{ color: TEXT_SOFT }} className="text-sm">Add what to your workout?</span>
+              <button onClick={closeAddForm} style={{ color: TEXT_SOFT }} className="text-sm underline">Cancel</button>
+            </div>
+            <div className="flex gap-2">
               {(!lifts || serialBlock || workout.movementMode === 'Resistance') && (
-                <button onClick={() => { if (serialBlock || workout.movementMode === 'Resistance') { closeAddForm(); setSerialAeroOpen(true); } else setAddMode('aerobic'); }} style={{ background: INK_3, color: AMBER }} className="w-full rounded-md py-2.5 text-sm font-medium">
+                <button onClick={() => { if (serialBlock || workout.movementMode === 'Resistance') { closeAddForm(); setSerialAeroOpen(true); } else setAddMode('aerobic'); }} style={{ background: INK_3, color: AMBER }} className="flex-1 rounded-md py-2.5 text-sm font-medium">
                   Aerobic
                 </button>
               )}
-              <button onClick={() => setAddMode('resistance-choice')} style={{ background: INK_3, color: SKY }} className="w-full rounded-md py-2.5 text-sm font-medium">
+              <button onClick={() => setAddMode('resistance-choice')} style={{ background: INK_3, color: SKY }} className="flex-1 rounded-md py-2.5 text-sm font-medium">
                 Resistance
               </button>
-              <button onClick={() => setAddMode('flexibility')} style={{ background: INK_3, color: BRICK }} className="w-full rounded-md py-2.5 text-sm font-medium">
+              <button onClick={() => setAddMode('flexibility')} style={{ background: INK_3, color: BRICK }} className="flex-1 rounded-md py-2.5 text-sm font-medium">
                 {lifts ? 'Stretch' : 'Flexibility'}
-              </button>
-              <button onClick={closeAddForm} style={{ color: TEXT_SOFT }} className="w-full text-sm py-2">
-                Cancel
               </button>
             </div>
           </div>
         ) : addMode === 'resistance-choice' ? (
           <div style={{ background: INK_2 }} className="rounded-md px-4 py-3 mb-4">
-            <div style={{ color: TEXT_SOFT }} className="text-sm mb-2 text-center">Resistance</div>
-            <div className="flex gap-2 mb-1">
+            <div className="flex items-center justify-between mb-2">
+              <span style={{ color: TEXT_SOFT }} className="text-sm">Resistance</span>
+              <button onClick={() => setAddMode(null)} style={{ color: TEXT_SOFT }} className="text-sm underline">Back</button>
+            </div>
+            <div className="flex gap-2">
               <button onClick={() => setAddMode('resistance')} style={{ background: INK_3, color: SKY }} className="flex-1 rounded-md py-2.5 text-sm font-medium">
                 Single Exercise
               </button>
@@ -3225,9 +3228,6 @@ function ActiveWorkout({
                 Superset
               </button>
             </div>
-            <button onClick={() => setAddMode(null)} style={{ color: TEXT_SOFT }} className="w-full text-sm py-2">
-              Back
-            </button>
           </div>
         ) : addMode === 'resistance' ? (
           <AddExerciseForm
