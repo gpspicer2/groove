@@ -490,6 +490,15 @@ const FAMILY_RULES = [
 ];
 // Movements that never appear twice in one suggested workout, even when a count was asked for (a second calf raise or hinge adds
 // nothing; it is better to run a lift short than to pad it with a copy).
+// A single-leg or single-arm version of a movement (single-leg RDL, Bulgarian split squat) never shares a workout with the
+// regular version of the same movement (Romanian deadlift, squats): that reads as the same lift done twice.
+const UNI_RE = /Single-(Leg|Arm)|One-(Leg|Arm)|Bulgarian|Split Squat/i;
+const uniPattern = (name) => (/Romanian|Good Morning/i.test(name) ? 'hinge' : /Squat|Leg Press/i.test(name) ? 'squat' : /Glute Bridge|Hip Thrust/i.test(name) ? 'thrust' : /\bRow\b/i.test(name) ? 'row' : null);
+export const uniClash = (name, others) => {
+  const k = uniPattern(name); if (!k) return false;
+  const uni = UNI_RE.test(name);
+  return others.some((o) => o !== name && uniPattern(o) === k && UNI_RE.test(o) !== uni);
+};
 const ONE_PER_WORKOUT = new Set(['calf', 'hinge', 'deadlift', 'leg-curl', 'hip-thrust', 'plank', 'crunch', 'lateral', 'rear-delt', 'dip', 'push-up', 'vertical-press', 'bench', 'incline-press', 'fly']);
 // Small finishing work goes last in the list, after the big lifts.
 const FINISHERS = new Set(['calf', 'plank', 'crunch']);
@@ -539,7 +548,7 @@ export function generateWorkout(muscleGroups, style, recentNames = [], location 
     for (const l of lists) {
       if (picked.length >= target) break;
       // First choice: a lift whose family isn't in the workout yet. Failing that, anything left (but never a second deadlift).
-      const open = (e) => !usedNames.has(e.name) && !(VPULL_RE.test(e.name) && [...usedNames].some((n) => VPULL_RE.test(n)));
+      const open = (e) => !usedNames.has(e.name) && !uniClash(e.name, [...usedNames]) && !(VPULL_RE.test(e.name) && [...usedNames].some((n) => VPULL_RE.test(n)));
       let idx = l.ordered.findIndex((e, i) => i >= l.at && open(e) && !usedFamilies.has(liftFamily(e.name)));
       if (idx < 0 && allowRepeat) idx = l.ordered.findIndex((e, i) => i >= l.at && open(e) && !ONE_PER_WORKOUT.has(liftFamily(e.name)));
       // A muscle with nothing picked yet may reuse a one-only family (a tricep dip after a chest dip) rather than drop out; deadlifts never repeat.
@@ -566,9 +575,9 @@ export function generateWorkout(muscleGroups, style, recentNames = [], location 
       for (const allowRepeat of [false, true]) {
         for (let i = 0; i < l.ordered.length && have < 4; i += 1) {
           const e = l.ordered[i];
-          if (usedNames.has(e.name) || (VPULL_RE.test(e.name) && [...usedNames].some((n) => VPULL_RE.test(n)))) continue;
+          if (usedNames.has(e.name) || uniClash(e.name, [...usedNames]) || (VPULL_RE.test(e.name) && [...usedNames].some((n) => VPULL_RE.test(n)))) continue;
           const fam = liftFamily(e.name);
-          if (allowRepeat ? fam === 'deadlift' : (fam && usedFamilies.has(fam))) continue;
+          if (allowRepeat ? (fam && (ONE_PER_WORKOUT.has(fam) || picked.filter((p2) => liftFamily(p2.name) === fam).length >= 2)) : (fam && usedFamilies.has(fam))) continue;
           l.ordered.splice(i, 1); i -= 1;
           usedNames.add(e.name); if (fam) usedFamilies.add(fam);
           picked.push({ ...e, muscleGroup: g, sets: style === 'Strength' && !isCompound(e.name) ? Math.min(3, styleConfig.sets ?? e.sets) : styleConfig.sets ?? e.sets, reps: holdReps(e) ?? (styleConfig.reps ? repsFor(e.name, styleConfig.reps) : e.reps) });
@@ -616,7 +625,9 @@ export function generateWorkout(muscleGroups, style, recentNames = [], location 
   }).slice(0, Math.max(capMax, Math.min(reserved.size, capMax)));
   const withSquat = ensureSquatVariation(capped, muscleGroups, style, location, recentNames, exclude);
   const withAnchors = ensureAnchors(withSquat, muscleGroups, gender, style, location, recentNames, exclude);
-  return withAnchors
+  // Safety net: if a helper added the regular lift after its single-leg twin was picked, drop the single-leg one.
+  const clean = withAnchors.filter((ex, _i, arr) => !(UNI_RE.test(ex.name) && uniClash(ex.name, arr.map((x) => x.name))));
+  return clean
     .map((ex, i) => ({ ex, i }))
     .sort(byRank)
     .map(({ ex }) => ex);
