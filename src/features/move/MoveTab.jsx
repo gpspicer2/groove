@@ -105,6 +105,8 @@ const EZ_BAR_LB = 20;
 // client picks their own activity (treadmill, bike, jump rope...) instead
 // of every workout assuming a treadmill.
 const WARMUP_AEROBIC_PLACEHOLDER = 'Aerobic Warm-up';
+// "More of Legs" means the whole lower body: add its specific muscles so the day gets a squat, a hinge, a quad, a hamstring and a glute lift.
+const expandMore = (arr) => { const m = arr || []; return m.includes('Legs') ? [...new Set([...m, 'Quadriceps', 'Hamstrings', 'Glutes'])] : m; };
 // Names that are flexibility work even when typed into the resistance form.
 // A bare "Foam Rolling" (optionally with a region) rather than one specific roll.
 const FOAM_INTENT_RE = /^foam\s*roll(?:er|ing|s)?(?:\s*\(?\s*(upper|lower|full)\s*body\s*\)?)?$/i;
@@ -898,8 +900,8 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
       // marked "Skip it", and Olympic lifts they haven't said they know.
       const blocked = [...hidden, ...(programSession?.starter ? beginnerAvoid() : []), ...avoidForAreas([...(readiness?.areas || []), ...injuries.map((i) => i.area)]), ...blockedByExperience(experience.answers, experience.experience?.gym)];
       const wishBase = (wishes?.skip || []).length && selectedGroups.some((g) => !wishes.skip.includes(g)) ? selectedGroups.filter((g) => !wishes.skip.includes(g)) : selectedGroups;
-      const wishGroups = [...wishBase, ...(wishes?.more || []).filter((g) => !wishBase.includes(g))]; // muscles added from "Add Muscles"
-      const wishMore = (wishes?.more || []).filter((g) => wishGroups.includes(g));
+      const wishGroups = [...wishBase, ...expandMore(wishes?.more).filter((g) => !wishBase.includes(g))]; // muscles added from "Add Muscles"
+      const wishMore = expandMore(wishes?.more).filter((g) => wishGroups.includes(g));
       const wishCap = typeof wishes?.count === 'number' ? wishes.count : null;
       const WISH_GEAR = { free: ['barbell', 'dumbbell'], machines: ['machine', 'cable', 'smith'], bodyweight: ['bodyweight'] };
       const gearOut = WISH_GEAR[wishes?.gear] ? Object.values(EXERCISE_LIBRARY).flat().filter((e) => !WISH_GEAR[wishes.gear].includes(e.equipment)).map((e) => e.name) : [];
@@ -1162,8 +1164,8 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
     // What the person asked for more of: the chosen muscles are listed again so they get extra picks, and an equipment choice
     // leaves everything else out (relaxed if that would leave nothing).
     const baseGroups = (opts.skip || []).length && w.muscleGroups.some((g) => !opts.skip.includes(g)) ? w.muscleGroups.filter((g) => !opts.skip.includes(g)) : w.muscleGroups;
-    const useGroups = [...baseGroups, ...(opts.more || []).filter((g) => !baseGroups.includes(g))]; // muscles added from "Add Muscles"
-    const more = (opts.more || []).filter((g) => useGroups.includes(g));
+    const useGroups = [...baseGroups, ...expandMore(opts.more).filter((g) => !baseGroups.includes(g))]; // muscles added from "Add Muscles"
+    const more = expandMore(opts.more).filter((g) => useGroups.includes(g));
     const lenCap = typeof opts.count === 'number' ? opts.count : null;
     const GEAR = { free: ['barbell', 'dumbbell'], machines: ['machine', 'cable', 'smith'], bodyweight: ['bodyweight'] };
     const gearOut = GEAR[opts.gear] ? Object.values(EXERCISE_LIBRARY).flat().filter((e) => !GEAR[opts.gear].includes(e.equipment)).map((e) => e.name) : [];

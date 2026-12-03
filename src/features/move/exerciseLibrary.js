@@ -552,19 +552,19 @@ export function generateWorkout(muscleGroups, style, recentNames = [], location 
       picked.push({ ...ex, muscleGroup: l.group, sets: style === 'Strength' && !isCompound(ex.name) ? Math.min(3, styleConfig.sets ?? ex.sets) : styleConfig.sets ?? ex.sets, reps: holdReps(ex) ?? (styleConfig.reps ? repsFor(ex.name, styleConfig.reps) : ex.reps) });
     }
   }
-  // "More of" some muscles: those groups get up to three lifts each, the others give up their extras (never below one each),
+  // "More of" some muscles: those groups get up to four lifts each (so asking for legs gives a mostly-legs day), the others give up their extras (never below one each),
   // and the session may run one lift longer to make room.
   const emph = emphasis.filter((g) => muscleGroups.includes(g));
   let capMax = maxCount;
   if (emph.length > 0 && emph.length < muscleGroups.length) {
     // room for the extra lifts without any other muscle losing its only one (at most 8 in all)
-    capMax = Math.min(8, Math.max(maxCount + 1, muscleGroups.length + 2 * emph.length));
+    capMax = Math.min(8, Math.max(maxCount + 1, muscleGroups.length + 3 * emph.length));
     for (const g of emph) {
       const l = lists.find((x) => x.group === g);
       if (!l) continue;
       let have = picked.filter((p) => p.muscleGroup === g).length;
       for (const allowRepeat of [false, true]) {
-        for (let i = 0; i < l.ordered.length && have < 3; i += 1) {
+        for (let i = 0; i < l.ordered.length && have < 4; i += 1) {
           const e = l.ordered[i];
           if (usedNames.has(e.name) || (VPULL_RE.test(e.name) && [...usedNames].some((n) => VPULL_RE.test(n)))) continue;
           const fam = liftFamily(e.name);
