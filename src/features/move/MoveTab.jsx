@@ -4912,9 +4912,18 @@ function joinDist(variant, each, deficit) {
   const out = [variant, each ? SIDE_TAG : null, deficit ? DEFICIT_TAG : null].filter(Boolean).join(' · ');
   return out || null;
 }
+// "One Side at a Time" only where alternating or single-arm / single-leg work makes sense with dumbbells (or kettlebells):
+// presses, rows, raises, curls, kickbacks, overhead extensions, lunges and step-ups. Not for flies, pullovers, shrugs, goblet
+// squats, hip thrusts or swings, anything done with a bar, plate, cable or machine, or lifts that are already one-sided.
 function isSideEligible(exercise, variant) {
-  if (variant && /Barbell|EZ|Plate|Cable|Machine|Smith|Bodyweight/i.test(variant)) return false; // a bar, plate or cable isn't done one side at a time
-  return /dumbbell|kettlebell/i.test(exercise?.name || '') || exercise?.equipment === 'dumbbell' || variant === 'Dumbbells';
+  const name = exercise?.name || '';
+  if (variant && /Barbell|EZ|Plate|Cable|Machine|Smith|Bodyweight|Rope|Straight|V-Bar|Split/i.test(variant)) return false;
+  if (/Barbell|Cable|Machine|Smith|Plate|Preacher|Concentration|Single-(Arm|Leg)|One-(Arm|Leg)|Bulgarian|Leg Curl|Hamstring|Pullover|Fly$|Shrug|Goblet|Hip Thrust|Swing|Squat|Deadlift|Romanian|Good Morning|Calf|Crunch/i.test(name) && !/Rear Delt Fly/i.test(name)) return false;
+  const free = /dumbbell|kettlebell/i.test(name) || exercise?.equipment === 'dumbbell' || /^Dumbbells?$/i.test(variant || '') || variant === 'Single Arm';
+  if (!free) return false;
+  // Overhead extensions and skull crushers are only one-sided with a dumbbell.
+  if (/Tricep Extension|Skull Crusher/i.test(name)) return variant ? /^Dumbbells?$/i.test(variant) : exercise?.equipment === 'dumbbell' || /Dumbbell/i.test(name);
+  return /Press|Row|Raise|Curl|Kickback|Lunge|Step-Up|Rear Delt Fly|Extension/i.test(name);
 }
 // Deficit (standing on a plate or platform) suits the conventional, sumo and trap bar deadlifts, not Romanian or single-leg ones.
 function isDeficitEligible(exercise) {
