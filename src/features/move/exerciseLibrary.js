@@ -507,7 +507,12 @@ export const liftFamily = (name) => {
   return null;
 };
 
+// A hinge or deadlift done this week stays out; only if that leaves a very thin workout (a hamstrings-only day) does it come back.
 export function generateWorkout(muscleGroups, style, recentNames = [], location = null, perGroup = 2, gender = null, exclude = [], maxCount = MAX_EXERCISES, prefer = [], emphasis = []) {
+  const first = generateWorkoutCore(muscleGroups, style, recentNames, location, perGroup, gender, exclude, maxCount, prefer, emphasis, false);
+  return first.length >= 3 || (maxCount !== MAX_EXERCISES && first.length >= maxCount) ? first : generateWorkoutCore(muscleGroups, style, recentNames, location, perGroup, gender, exclude, maxCount, prefer, emphasis, true);
+}
+function generateWorkoutCore(muscleGroups, style, recentNames = [], location = null, perGroup = 2, gender = null, exclude = [], maxCount = MAX_EXERCISES, prefer = [], emphasis = [], allowStaleHinge = false) {
   const styleConfig = STYLE_CONFIG[style] || {};
   // A day with more muscles than the usual cap gets one lift each (at most 8), unless a length was asked for.
   if (maxCount === MAX_EXERCISES) maxCount = Math.max(maxCount, Math.min(8, muscleGroups.length + (muscleGroups.length >= 6 ? 1 : 0)));
@@ -527,13 +532,17 @@ export function generateWorkout(muscleGroups, style, recentNames = [], location 
     const pool2 = recentNames.some((n) => VPULL_RE.test(n)) ? pool.filter((e) => !VPULL_RE.test(e.name)) : pool;
     // A lift counts as recent when it, or any lift of the same movement family, was done lately (a Romanian deadlift this week
     // also rules out single-leg RDLs and good mornings), so the workout leans on other patterns and complementary muscles.
-    const recentFam = new Set(recentNames.map(liftFamily).filter(Boolean));
-    const isRecent = (e) => recentNames.includes(e.name) || (liftFamily(e.name) != null && recentFam.has(liftFamily(e.name)));
-    const recencyIdx = (e) => { const f = liftFamily(e.name); const i = recentNames.findIndex((n) => n === e.name || (f && liftFamily(n) === f)); return i < 0 ? 1e9 : i; };
+    // Deadlifts and Romanian deadlifts / good mornings count as one pattern for recency: a Romanian deadlift yesterday
+    // keeps conventional, sumo and trap bar deadlifts out for the week too (and the other way round).
+    const recFam = (n) => { const f = liftFamily(n); return f === 'deadlift' ? 'hinge' : f; };
+    const recentFam = new Set(recentNames.map(recFam).filter(Boolean));
+    const isRecent = (e) => recentNames.includes(e.name) || (recFam(e.name) != null && recentFam.has(recFam(e.name)));
+    const recencyIdx = (e) => { const f = recFam(e.name); const i = recentNames.findIndex((n) => n === e.name || (f && recFam(n) === f)); return i < 0 ? 1e9 : i; };
     const fresh = pool2.filter((e) => !isRecent(e));
     // recentNames runs most recent first, so when a muscle runs out of fresh options the one
     // done longest ago comes back first.
-    const stale = pool2.filter(isRecent).sort((a, b) => recencyIdx(b) - recencyIdx(a));
+    // A hinge or deadlift done this week never comes back as a fallback, even if the muscle runs out of fresh options.
+    const stale = pool2.filter((e) => isRecent(e) && (allowStaleHinge || recFam(e.name) !== 'hinge')).sort((a, b) => recencyIdx(b) - recencyIdx(a));
     // Lifts the member loves come first (the shuffle still varies the rest).
     const loved = (e) => Number(prefer.includes(e.name));
     return { group, ordered: [...shuffle(fresh).sort((x, y) => loved(y) - loved(x)), ...stale], at: 0 };
