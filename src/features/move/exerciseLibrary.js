@@ -604,7 +604,10 @@ export function generateWorkout(muscleGroups, style, recentNames = [], location 
   // inside each area, and calves / core finishers at the very end.
   const areaOf = (g) => (LEGS_BUNDLE.includes(g) ? 'Legs' : ARMS_BUNDLE.includes(g) ? 'Arms' : g);
   const areaOrder = []; muscleGroups.forEach((g) => { const a2 = areaOf(g); if (!areaOrder.includes(a2)) areaOrder.push(a2); });
-  const rank = (ex, i) => [FINISHERS.has(liftFamily(ex.name)) ? 1 : 0, Math.max(0, areaOrder.indexOf(areaOf(ex.muscleGroup))), -tier(ex), Math.max(0, muscleGroups.indexOf(ex.muscleGroup)), i];
+  // Grip is freshest at the start: a heavy squat still leads a leg day, then deadlifts (conventional, sumo, trap bar, cleans),
+  // then pull-ups and chin-ups, before everything else (Romanian deadlifts and rows stay with their muscle area).
+  const gripRank = (ex) => (anchorNames.has(ex.name) && SQUAT_PATTERN.test(ex.name) ? 0 : /Deadlift/i.test(ex.name) && !/Romanian|Stiff|Single-Leg/i.test(ex.name) ? 1 : /Clean|Snatch/i.test(ex.name) ? 1 : /Pull-Up|Chin-Up/i.test(ex.name) && !/Assisted/i.test(ex.name) ? 2 : 3);
+  const rank = (ex, i) => [FINISHERS.has(liftFamily(ex.name)) ? 1 : 0, gripRank(ex), Math.max(0, areaOrder.indexOf(areaOf(ex.muscleGroup))), -tier(ex), Math.max(0, muscleGroups.indexOf(ex.muscleGroup)), i];
   const byRank = (a, b) => { const x = rank(a.ex, a.i); const y = rank(b.ex, b.i); for (let k = 0; k < x.length; k += 1) if (x[k] !== y[k]) return x[k] - y[k]; return 0; };
   const ordered = picked
     .map((ex, i) => ({ ex, i }))
