@@ -196,3 +196,7 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .groove-slide-from-right, .groove-slide-from-left { animation: none; }
 }
+
+/* Exercise cards can be picked up with a long press, so their text shouldn't start a text selection (fields stay editable). */
+.groove-lp { -webkit-user-select: none; user-select: none; }
+.groove-lp input, .groove-lp textarea, .groove-lp select { -webkit-user-select: text; user-select: text; }

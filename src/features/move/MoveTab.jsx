@@ -2672,6 +2672,31 @@ function ActiveWorkout({
   // and decouples the gesture from any particular DOM node staying
   // mounted/unchanged for its whole duration — both plausible sources of
   // the drag working only "some of the time."
+  // Hold an exercise for about half a second to pick it up and drag it, without opening Reorder first.
+  const lpRef = useRef({ timer: null, x: 0, y: 0, touch: null });
+  function pressStart(e, gi, group) {
+    clearTimeout(lpRef.current.timer);
+    if (group[0].type === 'warmup' || groups.length < 2 || draggingIndex != null) return;
+    const el = e.target;
+    if (el.closest && (el.closest('input, textarea, select, label, a, [data-no-swipe]') || /\b(Log|Finish|Start|Stop|Restart)\b/.test(el.closest('button')?.textContent || ''))) return;
+    const t = e.touches[0];
+    lpRef.current = { timer: null, x: t.clientX, y: t.clientY, touch: t };
+    lpRef.current.timer = setTimeout(() => {
+      lpRef.current.timer = null;
+      try { navigator.vibrate && navigator.vibrate(12); } catch { /* not supported */ }
+      // The tap that ends the hold shouldn't also open or close the card.
+      const eat = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+      window.addEventListener('click', eat, true);
+      setTimeout(() => window.removeEventListener('click', eat, true), 900);
+      handleDragStart({ touches: [lpRef.current.touch] }, gi);
+    }, 480);
+  }
+  function pressMove(e) {
+    const lp = lpRef.current; if (!lp.timer) return;
+    const t = e.touches[0];
+    if (Math.abs(t.clientX - lp.x) > 8 || Math.abs(t.clientY - lp.y) > 8) { clearTimeout(lp.timer); lp.timer = null; } else lp.touch = t;
+  }
+  function pressEnd() { clearTimeout(lpRef.current.timer); lpRef.current.timer = null; }
   function handleDragStart(e, gi) {
     const t = e.touches[0];
     const scroller = document.getElementById('app-scroll');
@@ -3134,7 +3159,13 @@ function ActiveWorkout({
               <div
                 data-group-key={groupKey}
                 ref={(el) => (groupRefs.current[gi] = el)}
+                onTouchStart={(e) => pressStart(e, gi, group)}
+                onTouchMove={pressMove}
+                onTouchEnd={pressEnd}
+                onTouchCancel={pressEnd}
                 style={{
+                  WebkitTouchCallout: 'none',
+                  WebkitUserSelect: isDragging || draggingIndex != null ? 'none' : undefined,
                   opacity: isDragging ? 0.9 : 1,
                   transform: isDragging ? `translateY(${dragOffsetY}px)` : (() => {
                     // The cards between where the dragged one started and where it would land slide over by its height, opening a gap.
@@ -3148,7 +3179,7 @@ function ActiveWorkout({
                   boxShadow: isDragging ? '0 8px 20px rgba(0,0,0,0.25)' : 'none',
                   transition: isDragging ? 'none' : 'transform 0.18s ease',
                 }}
-                className="flex items-stretch gap-1"
+                className="flex items-stretch gap-1 groove-lp"
               >
                 {reorder && <button
                   data-no-swipe
@@ -4882,6 +4913,7 @@ function joinDist(variant, each, deficit) {
   return out || null;
 }
 function isSideEligible(exercise, variant) {
+  if (variant && /Barbell|EZ|Plate|Cable|Machine|Smith|Bodyweight/i.test(variant)) return false; // a bar, plate or cable isn't done one side at a time
   return /dumbbell|kettlebell/i.test(exercise?.name || '') || exercise?.equipment === 'dumbbell' || variant === 'Dumbbells';
 }
 // Deficit (standing on a plate or platform) suits the conventional, sumo and trap bar deadlifts, not Romanian or single-leg ones.

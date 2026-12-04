@@ -1004,6 +1004,9 @@ export const VARIATIONS = {
   'Reverse Lunges': { label: 'Equipment', options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Smith Machine'] },
   'Bulgarian Split Squat': { label: 'Equipment', options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Smith Machine'] },
   'Bodyweight Squat': { label: 'Equipment', options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Smith Machine'] },
+  // Raises can be done with whatever is handy; each kind keeps its own Last / Try weight.
+  'Front Raise': { label: 'Equipment', options: ['Dumbbells', 'Barbell', 'EZ Bar', 'Plate', 'Cable'] },
+  'Lateral Raise': { label: 'Equipment', options: ['Dumbbells', 'Cable', 'Machine'] },
 };
 export const variationFor = (name) => VARIATIONS[name] || null;
 
