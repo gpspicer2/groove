@@ -2575,7 +2575,6 @@ function ActiveWorkout({
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
   }, [splitAddOpen]);
   const [swapIndex, setSwapIndex] = useState(null);
-  const [modalityIndex, setModalityIndex] = useState(null);
   const [pairIndex, setPairIndex] = useState(null); // an exercise being turned into a superset
   const [pairPicking, setPairPicking] = useState(false);
   // The one exercise currently expanded for logging — the rest stay
@@ -3112,7 +3111,8 @@ function ActiveWorkout({
                   onUpdateSet={onUpdateSet}
                   onOpenSwap={() => setSwapIndex(ex.index)}
                   onSuperset={() => setPairIndex(ex.index)}
-                  onModality={loggedSets.length === 0 && modalityOptions(ex, exercises.map((e) => e.name), workout.location).length > 0 ? () => setModalityIndex(ex.index) : undefined}
+                  modalityChoices={loggedSets.length === 0 ? modalityChoices(ex, exercises.map((e) => e.name), workout.location) : []}
+                  onModalityPick={(next) => onReplace(ex.index, next)}
                   onRemove={() => onRemoveExercise(ex.index, loggedSets.length > 0)}
                   isActive={activeGroupKey === groupKey}
                   onActivate={() => setActiveGroupKey(groupKey)}
@@ -3397,14 +3397,6 @@ function ActiveWorkout({
           groups={workout.muscleGroups}
           onClose={() => setSuggestOpen(false)}
           onConfirm={(opts) => { setSuggestOpen(false); setSuggestNote(onNewSuggestion(opts) || ''); }}
-        />
-      )}
-      {modalityIndex !== null && exercises[modalityIndex] && (
-        <ModalitySheet
-          exercise={exercises[modalityIndex]}
-          options={modalityOptions(exercises[modalityIndex], exercises.map((e) => e.name), workout.location)}
-          onPick={(next) => { onReplace(modalityIndex, next); setModalityIndex(null); }}
-          onClose={() => setModalityIndex(null)}
         />
       )}
       {swapIndex !== null && (
@@ -3782,44 +3774,47 @@ function equipmentOf(e) {
   if (m) return m[1];
   return ({ barbell: 'Barbell', dumbbell: 'Dumbbell', machine: 'Machine', cable: 'Cable', smith: 'Smith Machine', bodyweight: 'Bodyweight', kettlebell: 'Kettlebell' })[e.equipment] || null;
 }
-// Same movement, different equipment: other lifts in this lift's family (any muscle group), at this location, not already in the workout.
-function modalityOptions(exercise, usedNames, location) {
-  if (!exercise || exercise.type !== 'resistance') return [];
-  const family = liftFamily(exercise.name);
-  if (!family || !EQUIP_WORD_RE.test(exercise.name)) return [];
-  const related = family === 'deadlift' ? ['deadlift'] : family === 'hinge' ? ['hinge'] : [family];
-  const out = [];
-  Object.entries(EXERCISE_LIBRARY).forEach(([g, list]) => {
-    filterByLocation(list, location).forEach((e) => {
-      if (related.includes(liftFamily(e.name)) && e.name !== exercise.name && !usedNames.includes(e.name) && !UNI_NAME_RE.test(e.name) && EQUIP_WORD_RE.test(e.name) && equipmentOf(e) !== equipmentOf(exercise) && !TECH_NAME_RE.test(e.name) && !out.some((o) => o.name === e.name)) out.push({ ...e, muscleGroup: g });
-    });
-  });
-  return out;
-}
+// Same movement with different equipment. Each kind of lift lists the setups that make sense for it; a setup that exists in the
+// library uses that lift, otherwise the name is built by swapping the equipment word (Cable Fly -> Plate-Loaded Fly).
+const FAMILY_EQUIP = {
+  bench: ['Barbell', 'Dumbbell', 'Machine', 'Plate-Loaded', 'Smith Machine', 'Cable'],
+  'incline-press': ['Barbell', 'Dumbbell', 'Machine', 'Plate-Loaded', 'Smith Machine', 'Cable'],
+  'vertical-press': ['Barbell', 'Dumbbell', 'Machine', 'Plate-Loaded', 'Smith Machine', 'Cable'],
+  fly: ['Dumbbell', 'Cable', 'Machine', 'Plate-Loaded'],
+  row: ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Plate-Loaded', 'Smith Machine'],
+  pulldown: ['Cable', 'Machine', 'Plate-Loaded'],
+  squat: ['Barbell', 'Dumbbell', 'Smith Machine', 'Machine', 'Plate-Loaded'],
+  lunge: ['Dumbbell', 'Barbell', 'Smith Machine'],
+  curl: ['Barbell', 'Dumbbell', 'Cable', 'Machine'],
+  tricep: ['Cable', 'Dumbbell', 'Machine'],
+  lateral: ['Dumbbell', 'Cable', 'Machine'],
+  'hip-thrust': ['Barbell', 'Dumbbell', 'Machine', 'Smith Machine'],
+};
+const EQUIP_KEY = { Barbell: 'barbell', Dumbbell: 'dumbbell', Machine: 'machine', 'Plate-Loaded': 'machine', Cable: 'cable', 'Smith Machine': 'smith', Kettlebell: 'kettlebell', 'Trap Bar': 'barbell', 'EZ Bar': 'barbell' };
 const UNI_NAME_RE = /Single-(Leg|Arm)|Bulgarian|Split Squat|Assisted/i;
 // Technique variations (a pause bench, a close-grip bench, a Pendlay row) aren't a change of equipment.
 const TECH_NAME_RE = /Pause|Close-Grip|Pendlay|Concentration|Hammer|Preacher|Inverted|Incline Dumbbell Curl|Front|Goblet|Sumo/i;
-function ModalitySheet({ exercise, options, onPick, onClose }) {
-  const sheet = useSwipeDown(onClose);
-  return (
-    <Portal>
-      <div style={{ background: 'rgba(0,0,0,0.6)' }} className="fixed inset-0 flex items-end md:items-center justify-center z-50" onClick={onClose}>
-        <div ref={sheet.ref} {...sheet.handlers} style={{ background: INK_2, ...sheet.style }} className="w-full max-w-sm rounded-t-2xl md:rounded-2xl px-5 py-5 max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-          <div style={{ background: TEXT_SOFT, opacity: 0.45 }} className={GRAB_BAR_CLASS} />
-          <div style={{ color: PAPER }} className="text-base font-bold text-center">Switch Equipment</div>
-          <div style={{ color: TEXT_SOFT }} className="text-sm text-center mb-3">Same movement as {exercise.name}</div>
-          <div className="space-y-2">
-            {options.map((e) => (
-              <button key={e.name} onClick={() => onPick(e)} style={{ background: INK_3, color: PAPER }} className="w-full rounded-md px-4 py-3 text-sm flex items-center justify-between gap-3">
-                <span className="text-left">{e.name}</span>
-                {equipmentOf(e) && <span style={{ color: SKY }} className="text-[13px] shrink-0">{equipmentOf(e)}</span>}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    </Portal>
-  );
+function modalityChoices(exercise, usedNames, location) {
+  if (!exercise || exercise.type !== 'resistance') return [];
+  const family = liftFamily(exercise.name);
+  const current = equipmentOf(exercise);
+  if (!family || !current || !EQUIP_WORD_RE.test(exercise.name)) return [];
+  const allowed = FAMILY_EQUIP[family] || (family === 'deadlift' || family === 'hinge' ? ['Barbell', 'Dumbbell', 'Trap Bar'] : null);
+  if (!allowed) return [];
+  const lib = [];
+  Object.entries(EXERCISE_LIBRARY).forEach(([g, list]) => list.forEach((e) => lib.push({ ...e, muscleGroup: g })));
+  const okHere = (key) => !LOCATION_EQUIPMENT[location] || LOCATION_EQUIPMENT[location].includes(key);
+  const out = [];
+  allowed.forEach((label) => {
+    if (label === current) { out.push({ label, current: true }); return; }
+    if (!okHere(EQUIP_KEY[label])) return;
+    const found = lib.find((e) => liftFamily(e.name) === family && equipmentOf(e) === label && EQUIP_WORD_RE.test(e.name) && !UNI_NAME_RE.test(e.name) && !TECH_NAME_RE.test(e.name) && !usedNames.includes(e.name));
+    if (found) { out.push({ label, ex: found }); return; }
+    const name = exercise.name.replace(EQUIP_WORD_RE, label);
+    if (usedNames.includes(name)) return;
+    out.push({ label, ex: { name, sets: exercise.sets, reps: exercise.reps, equipment: EQUIP_KEY[label], muscleGroup: exercise.muscleGroup, type: 'resistance' } });
+  });
+  return out.length > 1 ? out : [];
 }
 
 function SwapPicker({ exercise, usedNames, location, onPick, onClose }) {
@@ -5000,8 +4995,9 @@ function SideCheck({ checked, onChange, label = 'One Side at a Time' }) {
 
 function ExerciseCard({
   index, exercise, style, bodyweight, loggedSets, last, onLogSet, onDeleteSet, onOpenSwap, onRemove,
-  isActive, onActivate, onCollapse, onQuickAerobic, onUpdateSet, combinedActivity, preset, isDone, onDone, onUndo, onNever, onSuperset, onMoveUp, onMoveDown, lastFor, onModality,
+  isActive, onActivate, onCollapse, onQuickAerobic, onUpdateSet, combinedActivity, preset, isDone, onDone, onUndo, onNever, onSuperset, onMoveUp, onMoveDown, lastFor, modalityChoices: modChoices = [], onModalityPick,
 }) {
+  const [modOpen, setModOpen] = useState(false);
   const nextSetNumber = loggedSets.filter((s) => s.movementType !== 'aerobic' && !s.isWarmup).length + 1;
   const [showSettings, setShowSettings] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -5057,10 +5053,10 @@ function ExerciseCard({
             <span style={{ color: TEXT_SOFT }} className="font-medium">{index}.</span>
             <span>
               {(() => {
-                const m = onModality ? exercise.name.match(EQUIP_WORD_RE) : null;
+                const m = modChoices.length ? exercise.name.match(EQUIP_WORD_RE) : null;
                 if (!m) return exercise.name;
                 const i = exercise.name.indexOf(m[1]);
-                return (<>{exercise.name.slice(0, i)}<button onClick={(e) => { e.stopPropagation(); onModality(); }} style={{ color: SKY, textDecoration: 'underline dotted', textUnderlineOffset: 4 }} title="Switch equipment">{m[1]}</button>{exercise.name.slice(i + m[1].length)}</>);
+                return (<>{exercise.name.slice(0, i)}<button onClick={(e) => { e.stopPropagation(); setModOpen((v) => !v); }} style={{ color: SKY, textDecoration: 'underline dotted', textUnderlineOffset: 4 }} title="Switch equipment">{m[1]}</button>{exercise.name.slice(i + m[1].length)}</>);
               })()}
               {isDone && ' ✅'}
             </span>
@@ -5072,6 +5068,20 @@ function ExerciseCard({
             </button>
           </span>
         </div>
+        {modOpen && modChoices.length > 0 && (
+          <div className="flex flex-wrap justify-center gap-1.5 mb-2 groove-ease-in">
+            {modChoices.map((c) => (
+              <button
+                key={c.label}
+                onClick={() => { setModOpen(false); if (!c.current) onModalityPick(c.ex); }}
+                style={c.current ? { background: SKY, color: INK } : { background: INK_3, color: PAPER }}
+                className="px-3 py-1 rounded-full text-sm"
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
         {guideOpen && guide && <ExerciseGuideSheet name={exercise.name} guide={guide} accent={SKY} onClose={() => setGuideOpen(false)} />}
         {statsOpen && <ExerciseStatsSheet name={exercise.name} onClose={() => setStatsOpen(false)} />}
 
