@@ -215,7 +215,7 @@ function formatIntensityMinutes(s) {
 function LabeledMinutesInput({ label, value, onChange }) {
   return (
     <div className="flex flex-col items-center gap-1">
-      <span style={{ color: TEXT_SOFT }} className="text-sm">{label}</span>
+      <span style={{ color: TEXT_SOFT }} className="text-[12px]">{label}</span>
       <input
         type="number"
         inputMode="numeric"
@@ -237,16 +237,13 @@ function IntensityMinutesGroup({ light, setLight, moderate, setModerate, vigorou
   const [showGuide, setShowGuide] = useState(false);
   return (
     <>
-      <div className="flex items-center justify-center gap-1.5 mb-1.5">
-        <span style={{ color: TEXT_SOFT }} className="text-sm">Minutes by Intensity</span>
-        <button onClick={() => setShowGuide(true)} style={{ color: SKY }} className="text-sm underline underline-offset-2 whitespace-nowrap">
-          Not sure?
-        </button>
-      </div>
-      <div className="flex items-center justify-center gap-2 flex-wrap mb-2">
+      <div className="flex items-end justify-center gap-2 mb-2">
         <LabeledMinutesInput label="Light" value={light} onChange={setLight} />
         <LabeledMinutesInput label="Moderate" value={moderate} onChange={setModerate} />
         <LabeledMinutesInput label="Vigorous" value={vigorous} onChange={setVigorous} />
+        <button onClick={() => setShowGuide(true)} style={{ color: SKY }} className="text-[13px] underline underline-offset-2 whitespace-nowrap pb-2 pl-1">
+          Not sure?
+        </button>
       </div>
       {showGuide && <IntensityGuideModal onClose={() => setShowGuide(false)} hrZones={hrZones} />}
     </>
@@ -2578,6 +2575,7 @@ function ActiveWorkout({
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
   }, [splitAddOpen]);
   const [swapIndex, setSwapIndex] = useState(null);
+  const [modalityIndex, setModalityIndex] = useState(null);
   const [pairIndex, setPairIndex] = useState(null); // an exercise being turned into a superset
   const [pairPicking, setPairPicking] = useState(false);
   // The one exercise currently expanded for logging — the rest stay
@@ -3114,6 +3112,7 @@ function ActiveWorkout({
                   onUpdateSet={onUpdateSet}
                   onOpenSwap={() => setSwapIndex(ex.index)}
                   onSuperset={() => setPairIndex(ex.index)}
+                  onModality={loggedSets.length === 0 && modalityOptions(ex, exercises.map((e) => e.name), workout.location).length > 0 ? () => setModalityIndex(ex.index) : undefined}
                   onRemove={() => onRemoveExercise(ex.index, loggedSets.length > 0)}
                   isActive={activeGroupKey === groupKey}
                   onActivate={() => setActiveGroupKey(groupKey)}
@@ -3398,6 +3397,14 @@ function ActiveWorkout({
           groups={workout.muscleGroups}
           onClose={() => setSuggestOpen(false)}
           onConfirm={(opts) => { setSuggestOpen(false); setSuggestNote(onNewSuggestion(opts) || ''); }}
+        />
+      )}
+      {modalityIndex !== null && exercises[modalityIndex] && (
+        <ModalitySheet
+          exercise={exercises[modalityIndex]}
+          options={modalityOptions(exercises[modalityIndex], exercises.map((e) => e.name), workout.location)}
+          onPick={(next) => { onReplace(modalityIndex, next); setModalityIndex(null); }}
+          onClose={() => setModalityIndex(null)}
         />
       )}
       {swapIndex !== null && (
@@ -3761,6 +3768,54 @@ function NewSuggestionSheet({ groups, onConfirm, onClose }) {
           )}
           <button onClick={confirm} style={{ background: SKY, color: INK }} className="w-full rounded-md py-3 text-sm font-medium mt-1">{say ? 'Build It' : 'Build It for Me'}</button>
           <button onClick={onClose} style={{ color: TEXT_SOFT }} className="w-full text-sm py-2 mt-1">Cancel</button>
+        </div>
+      </div>
+    </Portal>
+  );
+}
+
+// The word in a lift's name that says how it is loaded (Barbell, Dumbbell, Machine, Plate-Loaded...); tapping it offers the
+// same movement with other equipment.
+const EQUIP_WORD_RE = /(Barbell|Dumbbell|Smith Machine|Plate-Loaded|Machine|Cable|Kettlebell|Trap Bar|EZ Bar)/;
+function equipmentOf(e) {
+  const m = (e.name || '').match(EQUIP_WORD_RE);
+  if (m) return m[1];
+  return ({ barbell: 'Barbell', dumbbell: 'Dumbbell', machine: 'Machine', cable: 'Cable', smith: 'Smith Machine', bodyweight: 'Bodyweight', kettlebell: 'Kettlebell' })[e.equipment] || null;
+}
+// Same movement, different equipment: other lifts in this lift's family (any muscle group), at this location, not already in the workout.
+function modalityOptions(exercise, usedNames, location) {
+  if (!exercise || exercise.type !== 'resistance') return [];
+  const family = liftFamily(exercise.name);
+  if (!family || !EQUIP_WORD_RE.test(exercise.name)) return [];
+  const related = family === 'deadlift' ? ['deadlift'] : family === 'hinge' ? ['hinge'] : [family];
+  const out = [];
+  Object.entries(EXERCISE_LIBRARY).forEach(([g, list]) => {
+    filterByLocation(list, location).forEach((e) => {
+      if (related.includes(liftFamily(e.name)) && e.name !== exercise.name && !usedNames.includes(e.name) && !UNI_NAME_RE.test(e.name) && EQUIP_WORD_RE.test(e.name) && equipmentOf(e) !== equipmentOf(exercise) && !TECH_NAME_RE.test(e.name) && !out.some((o) => o.name === e.name)) out.push({ ...e, muscleGroup: g });
+    });
+  });
+  return out;
+}
+const UNI_NAME_RE = /Single-(Leg|Arm)|Bulgarian|Split Squat|Assisted/i;
+// Technique variations (a pause bench, a close-grip bench, a Pendlay row) aren't a change of equipment.
+const TECH_NAME_RE = /Pause|Close-Grip|Pendlay|Concentration|Hammer|Preacher|Inverted|Incline Dumbbell Curl|Front|Goblet|Sumo/i;
+function ModalitySheet({ exercise, options, onPick, onClose }) {
+  const sheet = useSwipeDown(onClose);
+  return (
+    <Portal>
+      <div style={{ background: 'rgba(0,0,0,0.6)' }} className="fixed inset-0 flex items-end md:items-center justify-center z-50" onClick={onClose}>
+        <div ref={sheet.ref} {...sheet.handlers} style={{ background: INK_2, ...sheet.style }} className="w-full max-w-sm rounded-t-2xl md:rounded-2xl px-5 py-5 max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div style={{ background: TEXT_SOFT, opacity: 0.45 }} className={GRAB_BAR_CLASS} />
+          <div style={{ color: PAPER }} className="text-base font-bold text-center">Switch Equipment</div>
+          <div style={{ color: TEXT_SOFT }} className="text-sm text-center mb-3">Same movement as {exercise.name}</div>
+          <div className="space-y-2">
+            {options.map((e) => (
+              <button key={e.name} onClick={() => onPick(e)} style={{ background: INK_3, color: PAPER }} className="w-full rounded-md px-4 py-3 text-sm flex items-center justify-between gap-3">
+                <span className="text-left">{e.name}</span>
+                {equipmentOf(e) && <span style={{ color: SKY }} className="text-[13px] shrink-0">{equipmentOf(e)}</span>}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </Portal>
@@ -4943,7 +4998,7 @@ function SideCheck({ checked, onChange, label = 'One Side at a Time' }) {
 
 function ExerciseCard({
   index, exercise, style, bodyweight, loggedSets, last, onLogSet, onDeleteSet, onOpenSwap, onRemove,
-  isActive, onActivate, onCollapse, onQuickAerobic, onUpdateSet, combinedActivity, preset, isDone, onDone, onUndo, onNever, onSuperset, onMoveUp, onMoveDown, lastFor,
+  isActive, onActivate, onCollapse, onQuickAerobic, onUpdateSet, combinedActivity, preset, isDone, onDone, onUndo, onNever, onSuperset, onMoveUp, onMoveDown, lastFor, onModality,
 }) {
   const nextSetNumber = loggedSets.filter((s) => s.movementType !== 'aerobic' && !s.isWarmup).length + 1;
   const [showSettings, setShowSettings] = useState(false);
@@ -4997,7 +5052,16 @@ function ExerciseCard({
         <div className="flex items-center justify-between mb-1">
           <span className="w-6 shrink-0" aria-hidden="true" />
           <span onClick={onCollapse} style={{ color: PAPER }} className="flex-1 min-w-0 cursor-pointer text-base font-bold flex items-center justify-center gap-2 text-center">
-            <span style={{ color: TEXT_SOFT }} className="font-medium">{index}.</span> {exercise.name}{isDone && ' ✅'}
+            <span style={{ color: TEXT_SOFT }} className="font-medium">{index}.</span>
+            <span>
+              {(() => {
+                const m = onModality ? exercise.name.match(EQUIP_WORD_RE) : null;
+                if (!m) return exercise.name;
+                const i = exercise.name.indexOf(m[1]);
+                return (<>{exercise.name.slice(0, i)}<button onClick={(e) => { e.stopPropagation(); onModality(); }} style={{ color: SKY, textDecoration: 'underline dotted', textUnderlineOffset: 4 }} title="Switch equipment">{m[1]}</button>{exercise.name.slice(i + m[1].length)}</>);
+              })()}
+              {isDone && ' ✅'}
+            </span>
           </span>
           <span className="flex items-center shrink-0">
             {guide && <button onClick={() => setGuideOpen(true)} style={{ color: SKY }} className="p-2 -m-1" aria-label={`How to: ${exercise.name}`}><Info size={16} /></button>}
@@ -5681,6 +5745,12 @@ function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, on
   const [moderate, setModerate] = useState('');
   const [vigorous, setVigorous] = useState('');
   const [distance, setDistance] = useState('');
+  // Treadmills, runs, walks, bikes and the like also take a speed, and a treadmill an incline (kept in the set's distance text).
+  const [speed, setSpeed] = useState('');
+  const [incline, setIncline] = useState('');
+  const showSpeed = movementType !== 'flexibility' && /treadmill|run|jog|walk|hik|cycl|bik|elliptical|stair|row|ski|swim/i.test(exercise.name);
+  const showIncline = movementType !== 'flexibility' && /treadmill|walk|run|jog|hik/i.test(exercise.name);
+  const detailText = () => [distance.trim(), showSpeed && speed.trim() ? `${speed.trim()} mph` : '', showIncline && incline.trim() ? `${incline.trim()}% incline` : ''].filter(Boolean).join(' · ');
   // Stretching and the like is just "how long": no intensity split. (Yoga keeps it, since yoga also counts toward aerobic.)
   const simpleFlex = movementType === 'flexibility' && !/yoga/i.test(exercise.name);
   const [flexMinutes, setFlexMinutes] = useState('');
@@ -5730,14 +5800,14 @@ function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, on
     );
   }
 
-  const canLog = simpleFlex ? (parseInt(flexMinutes, 10) || 0) > 0 : (parseInt(light, 10) || 0) + (parseInt(moderate, 10) || 0) + (parseInt(vigorous, 10) || 0) > 0 || distance.trim() !== '';
+  const canLog = simpleFlex ? (parseInt(flexMinutes, 10) || 0) > 0 : (parseInt(light, 10) || 0) + (parseInt(moderate, 10) || 0) + (parseInt(vigorous, 10) || 0) > 0 || detailText() !== '';
 
   function handleLog() {
     const l = simpleFlex ? (parseInt(flexMinutes, 10) || 0) : (parseInt(light, 10) || 0);
     const m = simpleFlex ? 0 : (parseInt(moderate, 10) || 0);
     const v = simpleFlex ? 0 : (parseInt(vigorous, 10) || 0);
     const durationSeconds = (l + m + v) * 60;
-    if (durationSeconds === 0 && !distance.trim()) return;
+    if (durationSeconds === 0 && !detailText()) return;
     onLogSet({
       exerciseName: exercise.name,
       muscleGroup: exercise.muscleGroup || 'Cardio',
@@ -5746,7 +5816,7 @@ function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, on
       weight: null,
       reps: null,
       durationSeconds: durationSeconds || null,
-      distance: distance.trim() || null,
+      distance: detailText() || null,
       lightMinutes: l || null,
       moderateMinutes: m || null,
       vigorousMinutes: v || null,
@@ -5830,8 +5900,26 @@ function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, on
       ) : (
         <IntensityMinutesGroup light={light} setLight={setLight} moderate={moderate} setModerate={setModerate} vigorous={vigorous} setVigorous={setVigorous} hrZones={hrZones} />
       )}
+      {(showSpeed || showIncline) && (
+        <div className="flex gap-2 mb-2">
+          <input
+            type="text"
+            value={distance}
+            onChange={(e) => setDistance(e.target.value)}
+            placeholder="Distance"
+            style={{ background: INK_3, color: PAPER }}
+            className="flex-[1.4] min-w-0 rounded-md px-2 py-2 text-sm outline-none text-center"
+          />
+          {showSpeed && (
+            <input type="text" inputMode="decimal" value={speed} onChange={(e) => setSpeed(e.target.value)} placeholder="mph" aria-label="Speed in miles per hour" style={{ background: INK_3, color: PAPER }} className="flex-1 min-w-0 rounded-md px-2 py-2 text-sm outline-none text-center" />
+          )}
+          {showIncline && (
+            <input type="text" inputMode="decimal" value={incline} onChange={(e) => setIncline(e.target.value)} placeholder="Incline %" aria-label="Incline percent" style={{ background: INK_3, color: PAPER }} className="flex-1 min-w-0 rounded-md px-2 py-2 text-sm outline-none text-center" />
+          )}
+        </div>
+      )}
       <div className="flex gap-2">
-        {movementType !== 'flexibility' && (
+        {movementType !== 'flexibility' && !(showSpeed || showIncline) && (
           <input
             type="text"
             value={distance}
@@ -5846,7 +5934,7 @@ function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, on
             onClick={() => { handleLog(); onFinishSoon(); }}
             disabled={!canLog}
             style={{ background: canLog ? SKY : INK_3, color: canLog ? INK : TEXT_SOFT }}
-            className="shrink-0 rounded-md py-2 px-3 text-sm font-medium flex items-center justify-center gap-1"
+            className={`${showSpeed || showIncline ? 'flex-1' : 'shrink-0'} rounded-md py-2 px-3 text-sm font-medium flex items-center justify-center gap-1`}
           >
             <Check size={14} /> Log &amp; Finish
           </button>
@@ -5855,7 +5943,7 @@ function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, on
           onClick={handleLog}
           disabled={!canLog}
           style={onFinishSoon ? { background: INK_3, color: canLog ? PAPER : TEXT_SOFT } : { background: canLog ? SKY : INK_3, color: canLog ? INK : TEXT_SOFT }}
-          className={`${movementType === 'flexibility' ? 'flex-1' : onFinishSoon ? 'shrink-0 px-3' : 'w-24 shrink-0'} rounded-md py-2 text-sm font-medium flex items-center justify-center gap-1`}
+          className={`${movementType === 'flexibility' || (showSpeed || showIncline) && !onFinishSoon ? 'flex-1' : onFinishSoon ? 'shrink-0 px-3' : 'w-24 shrink-0'} rounded-md py-2 text-sm font-medium flex items-center justify-center gap-1`}
         >
           <Plus size={14} /> Log
         </button>
