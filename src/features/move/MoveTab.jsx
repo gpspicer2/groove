@@ -3112,7 +3112,7 @@ function ActiveWorkout({
                   onOpenSwap={() => setSwapIndex(ex.index)}
                   onSuperset={() => setPairIndex(ex.index)}
                   modalityChoices={loggedSets.length === 0 ? modalityChoices(ex, exercises.map((e) => e.name), workout.location) : []}
-                  onModalityPick={(next) => onReplace(ex.index, next)}
+                  onModalityPick={(next) => { onReplace(ex.index, next); setActiveGroupKey(`resistance-${next.name}`); }}
                   onRemove={() => onRemoveExercise(ex.index, loggedSets.length > 0)}
                   isActive={activeGroupKey === groupKey}
                   onActivate={() => setActiveGroupKey(groupKey)}
