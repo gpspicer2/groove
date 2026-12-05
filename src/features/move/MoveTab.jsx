@@ -4488,8 +4488,10 @@ function WeightRepsInput({ exercise, style, bodyweight, last, onLog, nextSetNumb
   const plateName = pickedSmith || /plate.?loaded|smith|hack squat|leg press|t-?bar|^hip thrust$/i.test(exercise.name || '');
   const perSideEligible = !useBodyweight && (plateName || isBarbell); // barbells too: plates per side + the bar
   const perSideKey = `groove:perSide:${(exercise.name || '').toLowerCase()}`;
+  // A T-bar row has all its plates on one bar, so it starts on the total weight, not per side.
+  const perSideDefault = plateName && !/t-?bar/i.test(exercise.name || '');
   const [perSideOn, setPerSideOn] = useState(() => {
-    try { const v = localStorage.getItem(perSideKey); return v == null ? plateName : v === '1'; } catch { return plateName; }
+    try { const v = localStorage.getItem(perSideKey); return v == null ? perSideDefault : v === '1'; } catch { return perSideDefault; }
   });
   const f = perSideEligible && perSideOn ? 2 : 1; // total pounds = typed number x f + what the machine itself adds
   // Some machines have a sled or carriage that weighs something; set it once per exercise (0 = ignore it).
