@@ -495,7 +495,7 @@ function plainSessions(program, week, keyOverride) {
     const flavorSkew = chosenSplit(program)?.id === 'ppl6' && li >= 3 ? 1 : 0;
     let presc; let label = '';
     if (key === 'undulating') {
-      const d = deload ? cyc.deload : cyc.days[(li + flavorSkew + week - 1) % 3];
+      const d = deload ? cyc.deload : cyc.days[(li + flavorSkew + pos - 1) % 3];
       presc = { main: d.main, acc: null };
       label = d.label;
     } else {
@@ -507,7 +507,7 @@ function plainSessions(program, week, keyOverride) {
         if (t.leads && t.leads[0] === LEAD.deadlift && top.sets > 3) top = { ...top, sets: Math.max(3, top.sets - 2) }; // deadlifts are taxing: fewer heavy sets
         presc = { main: top, sec: w.sec || null, acc: w.acc || null };
       } else {
-        label = w.phase === 'Deload' ? 'Deload' : ['Heavy', 'Moderate', 'Light'][(li + flavorSkew + week - 1) % 3];
+        label = w.phase === 'Deload' ? 'Deload' : ['Heavy', 'Moderate', 'Light'][(li + flavorSkew + pos - 1) % 3];
         presc = { main: flavored(w.main, label, program.goal), acc: w.acc || null };
       }
     }
