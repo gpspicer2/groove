@@ -975,7 +975,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
     const sameGroups = programSession && selectedGroups.length === programSession.groups.length && programSession.groups.every((g) => selectedGroups.includes(g));
     const appliedSession = programSession && !cleanSlate && movementMode === 'Resistance' && selectedStyle === programSession.style && sameGroups ? programSession : null;
     if (appliedSession) {
-      let j = 0; let mains = 0;
+      let j = 0; let mains = 0; let lightLeads = 0;
       plan = plan.flatMap((ex) => {
         if (ex.type !== 'resistance') return [ex];
         const idx = j++;
@@ -990,7 +990,9 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
         const isMain = !appliedSession.acc || (isCompound(ex.name) && mains++ < appliedSession.mainCount);
         const rxn = isMain ? appliedSession.presc : appliedSession.acc;
         // Holds keep their own timed target; a deload and a strength session (main lifts + accessories) stay as prescribed; otherwise isolation lifts run a couple of reps higher.
-        const reps = holdReps(ex) ?? (appliedSession.phase === 'Deload' || appliedSession.acc ? rxn.reps : repsFor(ex.name, rxn.reps));
+        // A Light day (12-15 everywhere) still opens with its first two big lifts a little heavier, 10-12, so the day isn't one flat prescription.
+        const lightLead = isMain && appliedSession.label === 'Light' && appliedSession.phase !== 'Deload' && rxn.reps === '12-15' && isCompound(ex.name) && lightLeads++ < 2;
+        const reps = holdReps(ex) ?? (lightLead ? '10-12' : appliedSession.phase === 'Deload' || appliedSession.acc ? rxn.reps : repsFor(ex.name, rxn.reps));
         return [{ ...ex, sets: rxn.sets, reps }];
       });
     }
