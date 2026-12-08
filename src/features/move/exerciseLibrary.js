@@ -47,7 +47,7 @@ export const STYLE_EMOJI = { Strength: '💥', Hypertrophy: '📈', Endurance: '
 // of the resistance library (no sets/reps/weight progression) so they
 // live separately.
 export const AEROBIC_ACTIVITIES_QUICK = [
-  'Treadmill Run', 'Treadmill Walk', 'Outdoor Run', 'Stationary Bike', 'Rowing Machine', 'Elliptical', 'Stair Climber', 'Jump Rope',
+  'Treadmill Run', 'Treadmill Walk', 'Backward Treadmill Walk', 'Outdoor Run', 'Stationary Bike', 'Rowing Machine', 'Elliptical', 'Stair Climber', 'Jump Rope',
 ];
 
 // Built-in options for "what kind of movement are you doing today" —
