@@ -4457,7 +4457,7 @@ function WeightRepsInput({ exercise, style, bodyweight, last, onLog, nextSetNumb
   const barbellName = /barbell|pendlay|deadlift|(back|front|pause|box|zercher) squat|(bench|overhead|military|push) press|power clean|snatch|good morning|bent.?over row|skull crusher|preacher curl|\bez.?bar|trap bar/i.test(exercise.name || '');
   const ezBar = /ez/i.test(variantKey || '');
   // The Equipment chip on lunges and squats (Barbell / Dumbbells / Smith Machine) decides the tools, whatever the name says.
-  const pickedBar = variantKey === 'Barbell';
+  const pickedBar = variantKey === 'Barbell' || variantKey === 'Zercher';
   const pickedSmith = variantKey === 'Smith Machine';
   const pickedDb = variantKey === 'Dumbbells';
   const isBarbell = pickedBar || (!pickedSmith && !pickedDb && !notFreeBar && (exercise.equipment === 'barbell' || barbellName || ezBar));
@@ -4979,9 +4979,11 @@ function isSideEligible(exercise, variant) {
   if (/Tricep Extension|Skull Crusher/i.test(name)) return variant ? /^Dumbbells?$/i.test(variant) : exercise?.equipment === 'dumbbell' || /Dumbbell/i.test(name);
   return /Press|Row|Raise|Curl|Kickback|Lunge|Step-Up|Rear Delt Fly|Extension/i.test(name);
 }
-// Deficit (standing on a plate or platform) suits the conventional, sumo and trap bar deadlifts, not Romanian or single-leg ones.
+// Deficit (standing on a plate or platform) suits the conventional, sumo and trap bar deadlifts (not Romanian or single-leg ones) and lunges / split squats.
 function isDeficitEligible(exercise) {
-  return /deadlift/i.test(exercise?.name || '') && !/romanian|single/i.test(exercise?.name || '');
+  const n = exercise?.name || '';
+  if (/lunge|split squat/i.test(n)) return true; // a front-foot (or rear-foot) deficit on a plate or step
+  return /deadlift/i.test(n) && !/romanian|single/i.test(n);
 }
 function loadEach(name) { try { return localStorage.getItem(`groove:oneSide:${name}`) === '1'; } catch { return false; } }
 function saveEach(name, on) { try { if (on) localStorage.setItem(`groove:oneSide:${name}`, '1'); else localStorage.removeItem(`groove:oneSide:${name}`); } catch { /* storage blocked */ } }

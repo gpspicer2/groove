@@ -1000,9 +1000,9 @@ export const VARIATIONS = {
   'Smith Machine Squat': { label: 'Stance', options: ['Standard', 'Wide', 'Narrow', 'Cannonball'] },
   // Lunges and the bodyweight squat can be loaded however the lifter likes; the choice changes the weight tools
   // (a barbell has its 45 lb bar, a Smith bar takes plates, dumbbells get a warm-up set) and keeps its own history.
-  'Walking Lunges': { label: 'Equipment', options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Smith Machine'] },
-  'Reverse Lunges': { label: 'Equipment', options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Smith Machine'] },
-  'Bulgarian Split Squat': { label: 'Equipment', options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Smith Machine'] },
+  'Walking Lunges': { label: 'Equipment', options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Zercher', 'Smith Machine'] },
+  'Reverse Lunges': { label: 'Equipment', options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Zercher', 'Smith Machine'] },
+  'Bulgarian Split Squat': { label: 'Equipment', options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Zercher', 'Smith Machine'] },
   'Bodyweight Squat': { label: 'Equipment', options: ['Bodyweight', 'Dumbbells', 'Barbell', 'Smith Machine'] },
   // Raises can be done with whatever is handy; each kind keeps its own Last / Try weight.
   'Front Raise': { label: 'Equipment', options: ['Dumbbells', 'Barbell', 'EZ Bar', 'Plate', 'Cable'] },
