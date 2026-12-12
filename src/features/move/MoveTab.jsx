@@ -2277,7 +2277,7 @@ function StartWorkout({
                       <div style={{ color: PAPER }} className="text-base font-medium mb-1">What will you do {pendingLayout === 'integrated-sets' ? 'between sets' : 'between exercises'}?</div>
                       <div style={{ color: TEXT_SOFT }} className="text-sm mb-4">Same thing every time? Pick it for a one-tap button.</div>
                       <div className="flex flex-wrap gap-1.5 mb-3">
-                        {AEROBIC_ACTIVITIES_QUICK.slice(0, 7).map((a) => (
+                        {AEROBIC_ACTIVITIES_QUICK.slice(0, 9).map((a) => (
                           <button
                             key={a}
                             onClick={() => setPendingActivity(a)}
@@ -3447,7 +3447,7 @@ function QuickAerobicForm({ onSubmit, onCancel, fixedName }) {
       </div>
       {!fixedName && (
         <div className="flex flex-wrap gap-1.5">
-          {[...new Set([...AEROBIC_ACTIVITIES_QUICK, ...LIFESTYLE_ACTIVITIES])].slice(0, 8).map((a) => (
+          {[...new Set([...AEROBIC_ACTIVITIES_QUICK, ...LIFESTYLE_ACTIVITIES])].slice(0, 9).map((a) => (
             <button
               key={a}
               onClick={() => setName(a)}
@@ -3663,7 +3663,7 @@ function PairChooser({ exercise, next, others = [], onNext, onPickExisting, onOt
             <>
               <div style={{ color: TEXT_SOFT }} className="text-sm mb-2">Which cardio?</div>
               <div className="flex flex-wrap justify-center gap-1.5 mb-3">
-                {[...new Set([...AEROBIC_ACTIVITIES_QUICK, ...LIFESTYLE_ACTIVITIES])].slice(0, 8).map((a) => (
+                {[...new Set([...AEROBIC_ACTIVITIES_QUICK, ...LIFESTYLE_ACTIVITIES])].slice(0, 9).map((a) => (
                   <button key={a} onClick={() => onCardio(a)} style={{ background: INK_3, color: PAPER }} className="px-3 py-1.5 rounded-full text-sm">{a}</button>
                 ))}
               </div>
@@ -5864,7 +5864,7 @@ function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, on
         <div className="mb-3">
           <div style={{ color: TEXT_SOFT }} className="text-sm mb-1.5 text-center">What are you doing?</div>
           <div className="flex flex-wrap justify-center gap-1.5">
-            {AEROBIC_ACTIVITIES_QUICK.slice(0, 7).map((a) => (
+            {AEROBIC_ACTIVITIES_QUICK.slice(0, 9).map((a) => (
               <button
                 key={a}
                 onClick={() => onChooseActivity(a)}
