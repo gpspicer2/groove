@@ -251,8 +251,8 @@ const CYCLES = {
   undulating: {
     len: 4, exercises: 6, mainCount: 0,
     days: [
-      { label: 'Heavy', main: rx(4, '6-8', '8-9', '2 min') },
-      { label: 'Moderate', main: rx(3, '8-12', '8', '90 sec') },
+      { label: 'Heavy', main: rx(4, '5-7', '8-9', '2 min') },
+      { label: 'Moderate', main: rx(3, '8-10', '8', '90 sec') },
       { label: 'Light', main: rx(3, '12-15', '7-8', '60 sec') },
     ],
     deload: { label: 'Deload', main: rx(3, '10', '6', '60-90 sec') },
