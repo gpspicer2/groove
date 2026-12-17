@@ -639,10 +639,20 @@ function generateWorkoutCore(muscleGroups, style, recentNames = [], location = n
   const withAnchors = ensureAnchors(withSquat, muscleGroups, gender, style, location, recentNames, exclude);
   // Safety net: if a helper added the regular lift after its single-leg twin was picked, drop the single-leg one.
   const clean = withAnchors.filter((ex, _i, arr) => !(UNI_RE.test(ex.name) && uniClash(ex.name, arr.map((x) => x.name))));
-  return clean
+  const finalList = clean
     .map((ex, i) => ({ ex, i }))
     .sort(byRank)
     .map(({ ex }) => ex);
+  // Hypertrophy days aren't 8-12 all the way down: the first big lift runs heavier (6-8), the other big lifts alternate 8-10 and 10-12, and
+  // single-joint work lighter and higher (12-15), the same spread the programs use. Compounds stay inside NSCA's 6-12.
+  if (style !== 'Hypertrophy') return finalList;
+  const bigRanges = ['6-8', '8-10', '10-12'];
+  let big = 0;
+  return finalList.map((ex) => {
+    if (holdReps(ex)) return ex;
+    if (isCompound(ex.name)) { const reps = big === 0 ? bigRanges[0] : bigRanges[1 + ((big - 1) % 2)]; big += 1; return { ...ex, reps }; }
+    return { ...ex, reps: '12-15' };
+  });
 }
 
 function parseRepRange(repsStr) {
