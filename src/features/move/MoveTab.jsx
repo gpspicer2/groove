@@ -21,6 +21,7 @@ import { INK, INK_2, INK_3, PAPER, PAPER_DIM, TEXT_SOFT, SKY, LIME, BRICK, AMBER
 import { workoutTitle, shortWorkoutTitle, plural, modeLabel, MODE_EMOJI, STYLE_EMOJI, MUSCLE_GROUPS, EXERCISE_LIBRARY, FLEXIBILITY_LIBRARY, FLEXIBILITY_ACTIVITIES, MOVEMENT_MODES, AEROBIC_ACTIVITIES_QUICK, LIFESTYLE_ACTIVITIES, TRAINING_STYLES, STYLE_CONFIG, LOCATION_EQUIPMENT, WORKOUT_LOCATIONS, locationEmojis, filterByLocation, generateWorkout, holdReps, repsFor, isCompound, LEGS_BUNDLE, ARMS_BUNDLE, generateFlexibilityPlan, generateFoamRollPlan, generateFoamRollsForGroups, findKnownMove, similarMoves, variationFor, beginnerAvoid, STARTER_SESSION, generateCooldown, BALANCE_ACTIVITIES, generateDynamicWarmup, suggestNextWeight, BODY_AREAS, avoidForAreas, areaLabel, liftFamily, DYNAMIC_WARMUP_LIBRARY, DRILL_INFO } from './exerciseLibrary';
 import CheckInSheet from './CheckInSheet';
 import ReadinessSheet from './ReadinessSheet';
+import PasteWorkoutSheet from './PasteWorkoutSheet';
 import { useInjuries, activeInjuries } from '../injury/injuries';
 import StravaMark, { STRAVA_ORANGE } from '../strava/StravaMark';
 import { notifyFeltOff } from '../../lib/push';
@@ -62,6 +63,10 @@ function areasFromSets(list) {
   const per = new Map();
   done.forEach((x) => { const a = areaOf(x.muscleGroup); if (!per.has(a)) per.set(a, new Set()); per.get(a).add(x.exerciseName); });
   return [...per.keys()].sort((a, b) => per.get(b).size - per.get(a).size);
+}
+
+function isPastedWorkout(id) {
+  try { return Boolean(id) && localStorage.getItem(`groove:pasted:${id}`) === '1'; } catch { return false; }
 }
 
 function isCleanSlateWorkout(id) {
@@ -369,6 +374,9 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
   const [aerobicSession, setAerobicSession] = useState(null); // a program cardio session being set up (weight loss)
   const [autoStart, setAutoStart] = useState(false);
   const [quickLog, setQuickLog] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false); // the "Paste a Workout" sheet
+  const [pastedPlan, setPastedPlan] = useState(null); // exercises read from pasted text, used instead of a suggestion
+  const [pasteGo, setPasteGo] = useState(false);
   // "How's your body today?" asked before a suggested lifting workout; the answer shapes the picks.
   const { injuries: allInjuries } = useInjuries(user?.id);
   const injuries = activeInjuries(allInjuries);
@@ -617,6 +625,34 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
     setAutoStart(true);
     scrollAppToTop();
   }
+  // "Paste a Workout": a workout written as text becomes a lifting workout with those exercises, sets and reps, no suggestion step.
+  function beginPasted(exercises) {
+    const list = exercises.map(({ matched, typed, ...ex }) => ex); // eslint-disable-line no-unused-vars
+    if (list.length === 0) return;
+    setPasteOpen(false);
+    setPlanning(null);
+    setStartingPlan(null);
+    setSelectedDate(todayLocalISO());
+    setCleanSlate(false);
+    if (!selectedLocation) setSelectedLocation('At the Gym');
+    setMovementMode('Resistance');
+    setSelectedGroups([...new Set(list.map((e) => e.muscleGroup))]);
+    setSelectedStyle('Hypertrophy');
+    setProgramSession(null);
+    setAerobicSession(null);
+    setPastedPlan(list);
+    setPasteGo(true);
+    scrollAppToTop();
+  }
+  useEffect(() => {
+    if (!pasteGo || loading) return;
+    if (activeWorkoutId) { setPasteGo(false); setPastedPlan(null); return; }
+    if (pastedPlan && movementMode === 'Resistance' && selectedStyle && selectedGroups.length > 0 && selectedLocation) {
+      setPasteGo(false);
+      startWorkout();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pasteGo, loading, pastedPlan, movementMode, selectedStyle, selectedGroups, selectedLocation]);
   // "Quick Log": one tap on a usual cardio activity (a walk, a run) starts the workout with it already chosen, so the next thing
   // you see is the minutes box. Walking, running, cycling and hiking default to The Great Outdoors; anything else keeps the place
   // already chosen.
@@ -828,6 +864,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
     setCombinedLayout('');
     setCombinedActivity('');
     setCleanSlate(false);
+    setPastedPlan(null);
     setPlanMinutes(DEFAULT_PLAN_MINUTES);
     setSelectedDate(todayLocalISO());
   }
@@ -868,16 +905,16 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
   async function startWorkout() {
     if (!canStartMode()) return;
     // A suggested lifting workout first asks how the body feels (then comes straight back here).
-    if ((movementMode === 'Resistance' || movementMode === 'Combined') && !cleanSlate && !readiness) { setReadinessOpen(true); return; }
+    if ((movementMode === 'Resistance' || movementMode === 'Combined') && !cleanSlate && !pastedPlan && !readiness) { setReadinessOpen(true); return; }
     // A suggested lifting workout (a program session too, but not the new-to-lifting starter) then asks what to get more of.
-    if ((movementMode === 'Resistance' || movementMode === 'Combined') && !cleanSlate && !programSession?.starter && !wishes) { setWishesOpen(true); return; }
+    if ((movementMode === 'Resistance' || movementMode === 'Combined') && !cleanSlate && !pastedPlan && !programSession?.starter && !wishes) { setWishesOpen(true); return; }
     const usesResistance = movementMode === 'Resistance' || movementMode === 'Combined';
     const usesAerobic = movementMode === 'Aerobic' || movementMode === 'Combined';
     const usesFlexibility = movementMode === 'Flexibility';
     const flexNamesOut = selectedFlexActivities.map((a) => (a === 'Foam Rolling' && !cleanSlate && selectedGroups.length === 0 ? `Foam Rolling (${foamRegion})` : a));
 
     let plan = [];
-    if (usesResistance && !cleanSlate) {
+    if (usesResistance && !cleanSlate && !pastedPlan) {
       // Strength repeats its main lifts on purpose; every other goal avoids anything done in the last 7 days,
       // so the same movement doesn't come around twice in a week (most recent first).
       const weekAgo = Date.now() - 7 * 864e5;
@@ -931,6 +968,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
       // Run down: a shorter session with one fewer set per exercise.
       if (readiness?.tired) plan = plan.slice(0, 4).map((ex) => ({ ...ex, sets: Math.max(2, (ex.sets || 3) - 1) }));
     }
+    if (pastedPlan) plan = pastedPlan.map((e) => ({ ...e }));
     if (usesResistance) {
       // Every resistance session opens with an easy aerobic piece (the
       // client chooses the activity) and a dynamic warm-up (clean slate
@@ -1026,7 +1064,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
       })
       .select()
       .single();
-    if (error) { setLoadError(error.message); return; }
+    if (error) { setPastedPlan(null); setLoadError(error.message); return; }
     if ((readiness && (readiness.areas.length > 0 || readiness.tired)) || injuries.length > 0) { try { localStorage.setItem(`groove:readiness:${data.id}`, JSON.stringify({ areas: readiness?.areas || [], tired: Boolean(readiness?.tired), injuries: injuries.map((i) => i.label) })); } catch { /* storage blocked */ } }
     setReadiness(null);
     setWishes(null);
@@ -1036,6 +1074,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
       setStartingPlan(null);
     }
     if (cleanSlate) { try { localStorage.setItem(`groove:cleanSlate:${data.id}`, '1'); } catch { /* storage blocked */ } }
+    if (pastedPlan) { try { localStorage.setItem(`groove:pasted:${data.id}`, '1'); } catch { /* storage blocked */ } setPastedPlan(null); }
     if (appliedSession) {
       try { localStorage.setItem(`groove:programSession:${data.id}`, JSON.stringify({ program: program ? programTitle(program) : 'Starter', name: appliedSession.name, main: appliedSession.presc, sec: appliedSession.sec, acc: appliedSession.acc, exercises: appliedSession.exercises, mainCount: appliedSession.mainCount, phase: appliedSession.phase })); } catch { /* storage blocked */ }
     }
@@ -1737,6 +1776,12 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
             ))}
           </div>
         )}
+        {!planning && !startingPlan && !movementMode && !aerobicSession && (
+          <div className="mb-2 text-center">
+            <button onClick={() => setPasteOpen(true)} style={{ color: SKY }} className="text-sm font-medium underline underline-offset-2">Paste a Workout</button>
+          </div>
+        )}
+        {pasteOpen && <PasteWorkoutSheet onBuild={beginPasted} onClose={() => setPasteOpen(false)} />}
         <StartWorkout
           recentTrained={recentTrained}
           pickSuggestion={pickSug}
@@ -2533,6 +2578,9 @@ function workoutGuide(workout) {
   if ((workout.movementMode === 'Resistance' || workout.movementMode === 'Combined') && isCleanSlateWorkout(workout.id)) {
     return { title: null, lines: ['Clean slate: add your first exercise below.'] };
   }
+  if ((workout.movementMode === 'Resistance' || workout.movementMode === 'Combined') && isPastedWorkout(workout.id)) {
+    return { title: null, lines: ['Your pasted workout. Tap Add to Workout to add more.'] };
+  }
   if ((workout.movementMode === 'Resistance' || workout.movementMode === 'Combined') && cfg?.suggest) {
     const lines = [`Suggested: ${cfg.suggest}`];
     try {
@@ -2653,7 +2701,7 @@ function ActiveWorkout({
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggestNote, setSuggestNote] = useState('');
   const [locAsk, setLocAsk] = useState(null); // the new place, while we ask whether to swap the lifts for it
-  const canShuffle = Boolean(onNewSuggestion) && !isCleanSlateWorkout(workout.id)
+  const canShuffle = Boolean(onNewSuggestion) && !isCleanSlateWorkout(workout.id) && !isPastedWorkout(workout.id)
     && !(() => { try { return JSON.parse(localStorage.getItem(`groove:programSession:${workout.id}`) || 'null')?.aerobic; } catch { return null; } })()
     && exercises.some((e) => e.type === 'resistance') && !exercises.some((e) => e.supersetId)
     && !sets.some((x) => x.movementType !== 'aerobic' && x.movementType !== 'flexibility');
