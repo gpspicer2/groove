@@ -1017,6 +1017,8 @@ export const VARIATIONS = {
   // Raises can be done with whatever is handy; each kind keeps its own Last / Try weight.
   'Front Raise': { label: 'Equipment', options: ['Dumbbells', 'Barbell', 'EZ Bar', 'Plate', 'Cable'] },
   'Lateral Raise': { label: 'Equipment', options: ['Dumbbells', 'Cable', 'Machine'] },
+  // Calf raises: standing or seated, one leg or two, and whatever load is handy; each keeps its own Last / Try.
+  'Calf Raises': { label: 'Style', options: ['Bodyweight', 'Single Leg', 'Dumbbells', 'Machine', 'Smith Machine', 'Seated', 'Leg Press'] },
 };
 export const variationFor = (name) => VARIATIONS[name] || null;
 
