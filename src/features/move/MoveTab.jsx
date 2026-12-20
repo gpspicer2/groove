@@ -2701,6 +2701,8 @@ function ActiveWorkout({
     && exercises.some((e) => e.type === 'resistance') && !exercises.some((e) => e.supersetId)
     && !sets.some((x) => x.movementType !== 'aerobic' && x.movementType !== 'flexibility');
   const [dragOffsetY, setDragOffsetY] = useState(0);
+  const [undoMove, setUndoMove] = useState(null); // the last drag, so a slip can be taken back
+  const undoRef = useRef(null);
   const [dragTo, setDragTo] = useState(null); // where the dragged card would land, so the others part to leave a gap
   const [dragH, setDragH] = useState(0);
 
@@ -2716,9 +2718,11 @@ function ActiveWorkout({
   // the drag working only "some of the time."
   // Hold an exercise for about half a second to pick it up and drag it, without opening Reorder first.
   const lpRef = useRef({ timer: null, x: 0, y: 0, touch: null });
-  function pressStart(e, gi, group) {
+  function pressStart(e, gi, group, gKey) {
     clearTimeout(lpRef.current.timer);
     if (group[0].type === 'warmup' || groups.length < 2 || draggingIndex != null) return;
+    // An open exercise is where the numbers get typed, so only closed rows can be picked up by holding.
+    if (activeGroupKey === gKey) return;
     const el = e.target;
     if (el.closest && (el.closest('input, textarea, select, label, a, [data-no-swipe]') || /\b(Log|Finish|Start|Stop|Restart)\b/.test(el.closest('button')?.textContent || ''))) return;
     const t = e.touches[0];
@@ -2731,7 +2735,7 @@ function ActiveWorkout({
       window.addEventListener('click', eat, true);
       setTimeout(() => window.removeEventListener('click', eat, true), 900);
       handleDragStart({ touches: [lpRef.current.touch] }, gi);
-    }, 480);
+    }, 650);
   }
   function pressMove(e) {
     const lp = lpRef.current; if (!lp.timer) return;
@@ -2793,7 +2797,7 @@ function ActiveWorkout({
 
     function onEnd(ev) {
       if (dragStateRef.current === state) {
-        if (state.to !== state.fromIndex) onReorderGroup(state.fromIndex, state.to);
+        if (state.to !== state.fromIndex) { onReorderGroup(state.fromIndex, state.to); setUndoMove({ from: state.fromIndex, to: state.to }); clearTimeout(undoRef.current); undoRef.current = setTimeout(() => setUndoMove(null), 8000); }
         dragStateRef.current = null;
         setDraggingIndex(null);
         setDragOffsetY(0);
@@ -3197,13 +3201,19 @@ function ActiveWorkout({
             {groups.length > 2 && <button onClick={() => setReorder((v) => !v)} style={{ color: reorder ? SKY : TEXT_SOFT }} className="text-sm underline underline-offset-2 py-1">{reorder ? 'Done Reordering' : 'Reorder'}</button>}
           </div>
         )}
+        {undoMove && (
+          <div style={{ background: INK_2, color: PAPER }} className="rounded-md px-3 py-2 text-sm flex items-center justify-between">
+            <span>Exercise moved.</span>
+            <button onClick={() => { onReorderGroup(undoMove.to, undoMove.from); setUndoMove(null); }} style={{ color: SKY }} className="font-medium underline underline-offset-2">Undo</button>
+          </div>
+        )}
         {suggestNote && <div style={{ color: PAPER_DIM, background: INK_2 }} className="rounded-md px-3 py-2 text-sm text-center">{suggestNote}</div>}
             </>)}
             <div className={warmupEndGi >= 0 && gi <= warmupEndGi && !warmupShown ? 'hidden' : 'space-y-3'}>
               <div
                 data-group-key={groupKey}
                 ref={(el) => (groupRefs.current[gi] = el)}
-                onTouchStart={(e) => pressStart(e, gi, group)}
+                onTouchStart={(e) => pressStart(e, gi, group, groupKey)}
                 onTouchMove={pressMove}
                 onTouchEnd={pressEnd}
                 onTouchCancel={pressEnd}
