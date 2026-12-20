@@ -176,7 +176,7 @@ export default function ClientApp() {
                 data-tour={`tab-${key}`}
                 onClick={() => setTab(key)}
                 style={{ background: active ? color : INK_2, color: active ? (key === 'journal' ? ON_AMBER : INK) : PAPER_DIM }}
-                className="flex-1 py-2.5 rounded-md text-sm font-medium transition-colors"
+                className="flex-1 py-2.5 rounded-full text-sm font-semibold transition-colors"
               >
                 {key === 'move' && moveStatus ? <RippleText text="Moving" /> : TAB_LABELS[key]}
               </button>

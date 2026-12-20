@@ -4,31 +4,37 @@
    dark mode (unless the person chose Light) or when they chose Dark. */
 :root {
   color-scheme: light;
-  --c-ink: #EFE6D6; --c-ink-2: #F8F3E8; --c-ink-3: #E4D8C3;
-  --c-paper: #2B2320; --c-paper-dim: #6B5D52; --c-text-soft: #8C7F72;
-  --c-plum: #4B3854; --c-olive: #6A7B48; --c-sage: #8FA17A; --c-teal-deep: #1E3D4F;
-  --c-teal: #3FA7A0; --c-amber: #F2A029; --c-rust: #D86A2A; --c-mauve: #9B6A8F;
-  --c-on-amber: #2B2320;
+  --c-ink: #F2F1F4; --c-ink-2: #FFFFFF; --c-ink-3: #E9E7EE;
+  --c-paper: #1A1722; --c-paper-dim: #5E5A6B; --c-text-soft: #8A8697;
+  --c-plum: #54337A; --c-olive: #5E8A2A; --c-sage: #86A870; --c-teal-deep: #1B4560;
+  --c-teal: #0E9F95; --c-amber: #F59E0B; --c-rust: #E0532A; --c-mauve: #A25DB8;
+  --c-on-amber: #1A1722;
+  --shadow-card: 0 1px 2px rgba(26,23,34,.05), 0 8px 24px rgba(26,23,34,.07);
+  --shadow-pop: 0 2px 4px rgba(26,23,34,.08), 0 10px 28px rgba(26,23,34,.14);
   --logo-filter: none;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --c-ink: #1B1714; --c-ink-2: #26201C; --c-ink-3: #362E28;
-    --c-paper: #F1E9DC; --c-paper-dim: #C4B8A8; --c-text-soft: #9A8E80;
-    --c-plum: #C9A3D8; --c-olive: #9DB36F; --c-sage: #A9BD92; --c-teal-deep: #6FB2D2;
-    --c-teal: #4FC1B9; --c-amber: #F5B14A; --c-rust: #EE8650; --c-mauve: #C193B5;
-    --c-on-amber: #1B1714;
+    --c-ink: #0D0D11; --c-ink-2: #1A1A20; --c-ink-3: #292931;
+    --c-paper: #F5F4F8; --c-paper-dim: #BDBAC8; --c-text-soft: #8F8C9C;
+    --c-plum: #CBA6EE; --c-olive: #A5CC6A; --c-sage: #A9C998; --c-teal-deep: #72BCE0;
+    --c-teal: #3FD4C8; --c-amber: #FBBF3C; --c-rust: #FF8A5C; --c-mauve: #D199E6;
+    --c-on-amber: #14110C;
+    --shadow-card: 0 0 0 1px rgba(255,255,255,.06);
+    --shadow-pop: 0 0 0 1px rgba(255,255,255,.1), 0 12px 32px rgba(0,0,0,.5);
     --logo-filter: none;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-ink: #1B1714; --c-ink-2: #26201C; --c-ink-3: #362E28;
-  --c-paper: #F1E9DC; --c-paper-dim: #C4B8A8; --c-text-soft: #9A8E80;
-  --c-plum: #C9A3D8; --c-olive: #9DB36F; --c-sage: #A9BD92; --c-teal-deep: #6FB2D2;
-  --c-teal: #4FC1B9; --c-amber: #F5B14A; --c-rust: #EE8650; --c-mauve: #C193B5;
-  --c-on-amber: #1B1714;
+  --c-ink: #0D0D11; --c-ink-2: #1A1A20; --c-ink-3: #292931;
+  --c-paper: #F5F4F8; --c-paper-dim: #BDBAC8; --c-text-soft: #8F8C9C;
+  --c-plum: #CBA6EE; --c-olive: #A5CC6A; --c-sage: #A9C998; --c-teal-deep: #72BCE0;
+  --c-teal: #3FD4C8; --c-amber: #FBBF3C; --c-rust: #FF8A5C; --c-mauve: #D199E6;
+  --c-on-amber: #14110C;
+  --shadow-card: 0 0 0 1px rgba(255,255,255,.06);
+  --shadow-pop: 0 0 0 1px rgba(255,255,255,.1), 0 12px 32px rgba(0,0,0,.5);
   --logo-filter: none;
 }
 .groove-logo { filter: var(--logo-filter); }
@@ -200,3 +206,22 @@ html, body {
 /* Exercise cards can be picked up with a long press, so their text shouldn't start a text selection (fields stay editable). */
 .groove-lp { -webkit-user-select: none; user-select: none; }
 .groove-lp input, .groove-lp textarea, .groove-lp select { -webkit-user-select: text; user-select: text; }
+
+/* ---- 2026-12 face lift: rounder shapes, soft cards, crisp press feedback ---- */
+@theme {
+  --radius-md: 0.9rem;
+  --radius-lg: 1.1rem;
+  --radius-xl: 1.35rem;
+  --radius-2xl: 1.7rem;
+}
+body { -webkit-font-smoothing: antialiased; letter-spacing: -0.006em; }
+button { -webkit-tap-highlight-color: transparent; transition: transform .12s ease, background-color .2s ease, opacity .2s ease, box-shadow .2s ease; }
+button.rounded-md:active:not(:disabled), button.rounded-lg:active:not(:disabled), button.rounded-full:active:not(:disabled), button.rounded-xl:active:not(:disabled) { transform: scale(0.97); }
+/* Cards: no more hard accent line on top; a soft lift instead. */
+.rounded-lg[style*="var(--c-ink-2)"], .rounded-xl[style*="var(--c-ink-2)"], .rounded-2xl[style*="var(--c-ink-2)"] { box-shadow: var(--shadow-card); }
+[style*="border-top: 2px solid"] { border-top: 0 !important; }
+/* Sheets float above the page. */
+.rounded-t-xl[style*="var(--c-ink-2)"], .rounded-t-2xl[style*="var(--c-ink-2)"] { box-shadow: var(--shadow-pop); border-top-left-radius: 1.75rem; border-top-right-radius: 1.75rem; }
+/* Filled colour buttons get a little depth. */
+button[style*="background: var(--c-teal)"], button[style*="background: var(--c-olive)"], button[style*="background: var(--c-amber)"], button[style*="background: var(--c-mauve)"], button[style*="background: var(--c-plum)"] { box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 6px 14px color-mix(in srgb, currentColor 0%, transparent); }
+input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-teal) 60%, transparent); }

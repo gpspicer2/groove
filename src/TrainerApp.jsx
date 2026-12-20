@@ -133,7 +133,7 @@ export default function TrainerApp() {
                 key={key}
                 onClick={() => goTab(key)}
                 style={{ background: active ? color : INK_2, color: active ? (key === 'billing' ? ON_AMBER : INK) : PAPER_DIM }}
-                className="flex-1 py-2.5 rounded-md text-sm font-medium transition-colors relative"
+                className="flex-1 py-2.5 rounded-full text-sm font-semibold transition-colors relative"
               >
                 {label}
                 {key === 'today' && needs > 0 && (
