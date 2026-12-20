@@ -1657,7 +1657,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
         </button>
       )}
 
-      {wishesOpen && <NewSuggestionSheet groups={selectedGroups} onClose={() => { setWishesOpen(false); setReadiness(null); }} onConfirm={(o) => { setWishes(o); setWishesOpen(false); setQuickStart(true); }} />}
+      {wishesOpen && <NewSuggestionSheet groups={selectedGroups} onClose={() => { setWishesOpen(false); setReadiness(null); }} onConfirm={(o) => { setWishes(o); setWishesOpen(false); setQuickStart(true); }} onPaste={() => { setWishesOpen(false); setReadiness(null); setPasteOpen(true); }} />}
       {readinessOpen && <ReadinessSheet injuries={injuries} onCancel={() => setReadinessOpen(false)} onConfirm={(r) => { setReadiness(r); setReadinessOpen(false); setQuickStart(true); }} />}
       {checkInWorkoutId && <CheckInSheet onSave={(f) => saveCheckIn(f)} onReflect={onJournalAfterWorkout ? (f) => saveCheckIn(f, true) : null} onSkip={() => setCheckInWorkoutId(null)} />}
       {showProgramSheet && user && (
@@ -1774,11 +1774,6 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
             {quickAerobicNames.map((n) => (
               <button key={n} onClick={() => beginQuickAerobic(n)} style={{ background: INK_2, color: SKY, border: `1px solid ${SKY}` }} className="rounded-full px-3 py-1.5 text-sm font-medium">{n}</button>
             ))}
-          </div>
-        )}
-        {!planning && !startingPlan && !movementMode && !aerobicSession && (
-          <div className="mb-2 text-center">
-            <button onClick={() => setPasteOpen(true)} style={{ color: SKY }} className="text-sm font-medium underline underline-offset-2">Paste a Workout</button>
           </div>
         )}
         {pasteOpen && <PasteWorkoutSheet onBuild={beginPasted} onClose={() => setPasteOpen(false)} />}
@@ -3746,8 +3741,8 @@ function PairChooser({ exercise, next, others = [], onNext, onPickExisting, onOt
 }
 
 // "What do you want more of?" before a whole new suggestion: pick muscles to get extra lifts, and/or the kind of equipment.
-function NewSuggestionSheet({ groups, onConfirm, onClose }) {
-  const [say, setSay] = useState(false); // "I want a say" opens the choices
+function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste }) {
+  const [say, setSay] = useState(false); // "I Want a Say" swaps the three choices for the pickers
   const [more, setMore] = useState([]);
   const [skip, setSkip] = useState([]);
   const [gear, setGear] = useState('any');
@@ -3763,53 +3758,77 @@ function NewSuggestionSheet({ groups, onConfirm, onClose }) {
   const chip = (on) => ({ background: on ? SKY : INK_3, color: on ? INK : PAPER });
   const gears = [['any', 'Anything'], ['free', 'Free Weights'], ['machines', 'Machines and Cables'], ['bodyweight', 'Bodyweight']];
   const counts = [['auto', 'Auto'], ...[3, 4, 5, 6, 7, 8, 9].map((n) => [n, String(n)])];
-  // General areas first; the specific muscles sit behind a dropdown.
   const areas = [['Chest', ['Chest']], ['Back', ['Back']], ['Legs', ['Legs']], ['Shoulders', ['Shoulders']], ['Arms', ['Biceps', 'Triceps']], ['Core', ['Core']]];
   const specifics = ['Quadriceps', 'Hamstrings', 'Glutes', 'Biceps', 'Triceps'];
   const specificOpen = specific || specifics.some((g) => more.includes(g));
-  const row = (title, items, on, pick) => (
-    <>
-      <div style={{ color: TEXT_SOFT }} className="text-xs font-medium mb-1.5">{title}</div>
-      <div className="flex flex-wrap justify-center gap-2 mb-3">
-        {items.map(([id, label]) => <button key={id} onClick={() => pick(id)} style={chip(on(id))} className="rounded-full px-3.5 py-1.5 text-sm">{label}</button>)}
-      </div>
-    </>
-  );
-  const confirm = () => onConfirm(say ? { more, skip, gear, count: count === 'auto' ? null : count } : { more: [], skip: [], gear: 'any', count: null });
+  const label = (t) => <div style={{ color: TEXT_SOFT }} className="text-xs font-medium mb-1.5 text-left">{t}</div>;
+  const pick = { background: INK_3, color: PAPER };
+  const selectCls = 'w-full rounded-md px-2.5 py-2.5 text-sm';
+  const big = 'w-full rounded-md py-3 text-sm font-medium';
+  const build = (o) => onConfirm(o || { more: [], skip: [], gear: 'any', count: null });
   return (
     <Portal>
       <div className="fixed inset-0 z-50 flex items-end justify-center">
         <div style={{ background: 'rgba(0,0,0,0.5)' }} className="absolute inset-0" onClick={onClose} />
         <div ref={sheet.ref} {...sheet.handlers} style={{ background: INK_2, ...sheet.style }} className="relative w-full max-w-md rounded-t-xl px-4 pt-5 pb-6 text-center max-h-[92vh] overflow-y-auto">
           <div style={{ background: TEXT_SOFT, opacity: 0.45 }} className={GRAB_BAR_CLASS} />
-          <div style={{ color: PAPER }} className="text-base font-medium">Want a say in this workout?</div>
-          <div style={{ color: PAPER_DIM }} className="text-sm mt-1 mb-3">Or I can just build it for you.</div>
-          <button onClick={() => setSay((v) => !v)} aria-expanded={say} style={{ background: INK_3, color: PAPER }} className="w-full rounded-md py-2.5 mb-3 text-sm font-medium flex items-center justify-center gap-1.5">
-            I Want a Say {say ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-          </button>
-          {say && (
-            <div className="mb-1">
-              <div style={{ color: TEXT_SOFT }} className="text-xs font-medium mb-1.5">More of</div>
-              <div className="flex flex-wrap justify-center gap-2 mb-2">
-                {areas.map(([label, list]) => (
-                  <button key={label} onClick={() => toggleMoreList(list)} style={chip(list.every((g) => more.includes(g)))} className="rounded-full px-3.5 py-1.5 text-sm">{label}</button>
+          {!say ? (
+            <>
+              <div style={{ color: PAPER }} className="text-base font-medium mb-3">Want a say in this workout?</div>
+              <div className="space-y-2">
+                <button onClick={() => build()} style={{ background: SKY, color: INK }} className={big}>Build It for Me</button>
+                <button onClick={() => setSay(true)} style={pick} className={big}>I Want a Say</button>
+                {onPaste && <button onClick={onPaste} style={pick} className={big}>Paste a Workout</button>}
+              </div>
+              <button onClick={onClose} style={{ color: TEXT_SOFT }} className="w-full text-sm py-2 mt-2">Cancel</button>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between mb-3">
+                <button onClick={() => setSay(false)} style={{ color: TEXT_SOFT }} className="text-sm underline">Back</button>
+                <div style={{ color: PAPER }} className="text-base font-medium">I Want a Say</div>
+                <span className="w-8" />
+              </div>
+              {label('More of')}
+              <div className="flex flex-wrap gap-2 mb-2">
+                {areas.map(([l, list]) => (
+                  <button key={l} onClick={() => toggleMoreList(list)} style={chip(list.every((g) => more.includes(g)))} className="rounded-full px-3.5 py-1.5 text-sm">{l}</button>
                 ))}
               </div>
-              <button onClick={() => setSpecific((v) => !v)} style={{ color: TEXT_SOFT }} className="text-sm py-1 mb-2 flex items-center justify-center gap-1 mx-auto">
+              <button onClick={() => setSpecific((v) => !v)} style={{ color: TEXT_SOFT }} className="text-sm py-1 mb-2 flex items-center gap-1">
                 More Specific Muscles {specificOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </button>
               {specificOpen && (
-                <div className="flex flex-wrap justify-center gap-2 mb-3">
+                <div className="flex flex-wrap gap-2 mb-3">
                   {specifics.map((g) => <button key={g} onClick={() => toggleMoreList([g])} style={chip(more.includes(g))} className="rounded-full px-3.5 py-1.5 text-sm">{g}</button>)}
                 </div>
               )}
-              {groups.length > 1 && row('Skip Today', groups.map((g) => [g, g]), (g) => skip.includes(g), toggleSkip)}
-              {row('Equipment', gears, (id) => gear === id, setGear)}
-              {row('How Many Exercises?', counts, (id) => count === id, setCount)}
-            </div>
+              {groups.length > 1 && (
+                <>
+                  {label('Skip Today')}
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {groups.map((g) => <button key={g} onClick={() => toggleSkip(g)} style={chip(skip.includes(g))} className="rounded-full px-3.5 py-1.5 text-sm">{g}</button>)}
+                  </div>
+                </>
+              )}
+              <div className="grid grid-cols-2 gap-3 mb-4">
+                <div>
+                  {label('Equipment')}
+                  <select value={gear} onChange={(e) => setGear(e.target.value)} style={{ background: INK_3, color: PAPER }} className={selectCls}>
+                    {gears.map(([id, l]) => <option key={id} value={id}>{l}</option>)}
+                  </select>
+                </div>
+                <div>
+                  {label('How Many Exercises?')}
+                  <select value={count} onChange={(e) => setCount(e.target.value === 'auto' ? 'auto' : Number(e.target.value))} style={{ background: INK_3, color: PAPER }} className={selectCls}>
+                    {counts.map(([id, l]) => <option key={id} value={id}>{l}</option>)}
+                  </select>
+                </div>
+              </div>
+              <button onClick={() => build({ more, skip, gear, count: count === 'auto' ? null : count })} style={{ background: SKY, color: INK }} className={big}>Build It</button>
+              <button onClick={onClose} style={{ color: TEXT_SOFT }} className="w-full text-sm py-2 mt-1">Cancel</button>
+            </>
           )}
-          <button onClick={confirm} style={{ background: SKY, color: INK }} className="w-full rounded-md py-3 text-sm font-medium mt-1">{say ? 'Build It' : 'Build It for Me'}</button>
-          <button onClick={onClose} style={{ color: TEXT_SOFT }} className="w-full text-sm py-2 mt-1">Cancel</button>
         </div>
       </div>
     </Portal>
