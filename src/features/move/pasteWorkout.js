@@ -14,13 +14,24 @@ const stem = (w) => w.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '');
 const words = (s) => String(s || '').split(/[\s\-/]+/).map(stem).filter(Boolean);
 
 // Clean one line down to a name plus sets / reps (reps may be "8", "8-12" or a hold like "45s").
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60 };
+// "three sets of eight to ten" -> "3 sets of 8-10" (only on lines that talk about sets or rounds)
+function numberWords(line) {
+  if (!/\b(?:sets?|rounds?)\b/i.test(line)) return line;
+  const w = Object.keys(NUM).join('|');
+  let out = line.replace(new RegExp(`\\b(twenty|thirty|forty|fifty)[- ](one|two|three|four|five|six|seven|eight|nine)\\b`, 'gi'), (_, a, b) => String(NUM[a.toLowerCase()] + NUM[b.toLowerCase()]));
+  out = out.replace(new RegExp(`\\b(${w})\\b(?!-(?:arm|leg|hand|side))`, 'gi'), (m) => String(NUM[m.toLowerCase()]));
+  return out.replace(/(\d+)\s+to\s+(\d+)/gi, '$1-$2');
+}
+
 export function parseLine(raw) {
   let line = String(raw || '').replace(/[\u2013\u2014]/g, '-').replace(/\t/g, ' ').trim();
   line = line.replace(/^\s*(?:[-*\u2022\u25CF]|\d+[.)])\s+/, '').trim();
   if (!line) return null;
+  line = numberWords(line);
   let sets = null; let reps = null;
   // 3x8, 3 x 8-12, 3x45s, 4 sets of 5, 3 sets x 10 reps
-  const m = line.match(/(\d+)\s*(?:x|\u00D7|sets?\s*(?:of|x)?)\s*(\d+(?:\s*-\s*\d+)?)\s*(s\b|sec\w*|seconds?|reps?)?/i);
+  const m = line.match(/(\d+)\s*(?:x|\u00D7|(?:sets?|rounds?)\s*(?:of|x)?)\s*(\d+(?:\s*-\s*\d+)?)\s*(s\b|sec\w*|seconds?|reps?)?/i);
   if (m) {
     sets = Math.min(10, Math.max(1, Number(m[1])));
     reps = m[2].replace(/\s+/g, '');
@@ -30,6 +41,7 @@ export function parseLine(raw) {
   // weight (kept out of the name; Groove suggests its own working weight)
   line = line.replace(/@?\s*\d+(?:\.\d+)?\s*(?:lbs?|pounds?|kg)\b/ig, ' ');
   line = line.replace(/\b(?:rpe|rir)\s*\d+(?:\.\d+)?/ig, ' ').replace(/\brest\s*\d+\s*\w*/ig, ' ');
+  if (sets != null && line.includes(',')) line = line.split(',')[0]; // "Belt squat, start light" -> "Belt squat"
   const name = line.replace(/[()[\]:,;@|]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-.]+|[\s\-.]+$/g, '').trim();
   return { name, sets, reps };
 }

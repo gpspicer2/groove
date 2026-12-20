@@ -21,9 +21,10 @@ export default function PasteWorkoutSheet({ onBuild, onClose }) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={6}
+            data-no-sheet-drag
             placeholder={'Bench Press 3x8\nIncline DB Press 3x10-12\nLateral Raise 3x15\nPlank 3x45s'}
             style={{ background: INK_3, color: PAPER }}
-            className="w-full rounded-md px-3 py-2.5 text-base outline-none resize-none mb-3"
+            className="w-full rounded-md px-3 py-2.5 text-base outline-none resize-none mb-3 overflow-y-auto"
           />
           {exercises.length > 0 && (
             <div className="mb-3">
