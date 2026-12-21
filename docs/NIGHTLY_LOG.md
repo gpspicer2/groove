@@ -1,5 +1,15 @@
 # Nightly Log
 
+## 2026-12-21
+
+**Fixed:** nothing needed fixing tonight.
+
+**Design tweaks:** none. The new look (palette, rounder cards, pill tabs) reads fine in light and dark on Birdseye, Move, Journal, Learn and the coach tabs.
+
+**Found but left for Greg:** nothing urgent. Still unverified on a real phone: the Paste a Workout sheet, calf raise styles, the new look, and the safer hold-to-reorder with its Undo bar. Recommendation: use each once this week and tell me what feels off. Optional next step for the new look: progress rings on the weekly goals.
+
+**Checked all good:** code check clean; 6,000 suggested workouts (none empty, no repeats, no single-leg twins); API files still 8 of 12; member and coach tabs in light and dark with no errors; Undulating week rotation; Paste a Workout parser; equipment switching and Paste build flow.
+
 ## 2026-11-30
 
 **Fixed:** nothing needed fixing tonight.
