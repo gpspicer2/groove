@@ -3,7 +3,7 @@ import Portal from '../../Portal';
 import { Activity, Trees, PersonStanding, Sparkles, Dumbbell } from '../../lib/icons';
 import { useSwipeDown, GRAB_BAR_CLASS } from '../../lib/swipeDown';
 import { DAY_NAMES } from '../program/programs';
-import { KINDS, KIND_LABEL, AEROBIC_CHOICES, FLEX_CHOICES, MINUTE_CHOICES, itemsOf, routineTotals, suggestRoutine } from './routine';
+import { KINDS, KIND_LABEL, AEROBIC_CHOICES, FLEX_CHOICES, MINUTE_CHOICES, endOfWeek, todayIso, itemsOf, routineTotals, suggestRoutine } from './routine';
 import { INK, INK_2, INK_3, PAPER, PAPER_DIM, TEXT_SOFT, LIME, PLUM, BRICK, SKY } from '../../theme';
 
 const COLOR = { aerobic: PLUM, nature: LIME, flexibility: BRICK };
@@ -13,7 +13,10 @@ const TEXT_ON = { aerobic: INK, nature: INK, flexibility: INK };
 // Map the week for aerobic, nature and flexibility, the way a program maps lifting days. weekdays: lifting days from the program.
 export default function RoutineSheet({ routine, goals, liftDays = [], lifting = [], weekStartDay = 'sunday', onChangeProgram, onSave, onClose }) {
   const sheet = useSwipeDown(onClose);
-  const [items, setItems] = useState(routine?.items || []);
+  // Items marked this-week-only (until) drop off after that week.
+  const [items, setItems] = useState((routine?.items || []).filter((i) => !i.until || i.until >= todayIso()));
+  const [weekly, setWeekly] = useState(true);
+  const stamp = (list) => (weekly ? list : list.map((i) => (i.until ? i : { ...i, until: endOfWeek(weekStartDay) })));
   const order = weekStartDay === 'monday' ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
   const totals = routineTotals({ items });
   const field = { background: INK_3, color: PAPER };
@@ -27,14 +30,15 @@ export default function RoutineSheet({ routine, goals, liftDays = [], lifting = 
       id: `r${Date.now().toString(36)}${day}${kind[0]}`, kind, day,
       minutes: sibling?.minutes || fallback,
       ...(sibling?.place ? { place: sibling.place } : {}),
+      ...(weekly ? {} : { until: endOfWeek(weekStartDay) }),
       ...(kind === 'aerobic' ? { activity: sibling?.activity || 'Walking' } : kind === 'flexibility' ? { activity: sibling?.activity || 'Stretching' } : {}),
     }]);
   };
   const setAll = (kind, patch) => setItems(items.map((i) => (i.kind === kind ? { ...i, ...patch } : i)));
-  const fill = () => setItems(suggestRoutine({
+  const fill = () => setItems(stamp(suggestRoutine({
     aerobicMinutes: goals.aerobic, natureMinutes: goals.nature, flexDays: goals.flexibility,
     trackAerobic: goals.trackAerobic, trackNature: goals.trackNature, trackFlex: goals.trackFlexibility, busy: new Set(liftDays),
-  }).items);
+  }).items));
 
   const goalLine = (kind) => {
     if (kind === 'aerobic' && goals.trackAerobic) return `${totals.aerobic} of ${goals.aerobic} min`;
@@ -50,7 +54,13 @@ export default function RoutineSheet({ routine, goals, liftDays = [], lifting = 
         <div ref={sheet.ref} {...sheet.handlers} style={{ background: INK_2, ...sheet.style }} className="relative w-full max-w-md rounded-t-xl px-4 pt-5 pb-6 max-h-[90vh] overflow-y-auto text-center">
           <div style={{ background: TEXT_SOFT, opacity: 0.45 }} className={GRAB_BAR_CLASS} />
           <div style={{ color: PAPER }} className="text-base font-medium">Weekly Routine</div>
-          <div style={{ color: PAPER_DIM }} className="text-sm mt-0.5 mb-2">Tap the days. They show on your calendar every week.</div>
+          <div style={{ color: PAPER_DIM }} className="text-sm mt-0.5 mb-2">Tap the days to plan them.</div>
+          <div role="group" aria-label="How often" style={{ background: INK_3 }} className="flex rounded-full p-0.5 mb-3">
+            {[[true, 'Every Week'], [false, 'This Week Only']].map(([v, label]) => (
+              <button key={label} onClick={() => setWeekly(v)} aria-pressed={weekly === v}
+                style={{ background: weekly === v ? LIME : 'transparent', color: weekly === v ? INK : PAPER_DIM }} className="flex-1 rounded-full py-1.5 text-sm font-medium">{label}</button>
+            ))}
+          </div>
           {/* Resistance days come from the training program (change them there). */}
           <div style={{ background: INK_3 }} className="rounded-lg px-3 py-3 mb-2.5 text-left">
             <div className="flex items-center justify-between mb-2">

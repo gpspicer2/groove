@@ -50,6 +50,15 @@ export const NATURE_TITLE = 'Time in Nature';
 const pad = (n) => String(n).padStart(2, '0');
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+// The last day (yyyy-mm-dd) of the current week, for items that should not repeat.
+export function endOfWeek(weekStartDay = 'sunday') {
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  const start = weekStartDay === 'monday' ? 1 : 0;
+  d.setDate(d.getDate() + ((start + 6 - d.getDay() + 7) % 7));
+  return iso(d);
+}
+export const todayIso = () => iso(new Date());
+
 export const itemsOf = (routine, kind) => (routine?.items || []).filter((i) => i.kind === kind);
 
 // One calendar plan per routine item per day, from today forward. isDone(kind, dateStr) hides what is already logged.
@@ -61,6 +70,7 @@ export function routinePlans(routine, isDone = () => false, horizonDays = 28) {
     const d = new Date(today.getTime() + i * 864e5);
     const dateStr = iso(d);
     routine.items.filter((x) => x.day === d.getDay()).forEach((x) => {
+      if (x.until && dateStr > x.until) return; // a this-week-only item
       if (isDone(x.kind, dateStr)) return;
       const minutes = Number(x.minutes) || 30;
       const base = { id: `routine-${x.id}-${dateStr}`, planned_for: dateStr, notes: null, routine: x };
