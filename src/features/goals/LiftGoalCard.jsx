@@ -41,12 +41,12 @@ export default function LiftGoalCard({ userId, active = true, refreshKey, classN
 
   return (
     <>
-      <div style={{ background: INK_2, borderTop: `2px solid ${LIME}` }} className={`rounded-lg px-4 py-3 text-center ${className}`}>
-        {goals.length === 0 ? (
-          <button onClick={() => setEditing({})} style={{ color: LIME }} className="text-base font-bold inline-flex items-center gap-1.5">
-            <Target size={16} color={LIME} /> Set a Lift Goal
-          </button>
-        ) : (
+      {goals.length === 0 ? (
+        <button onClick={() => setEditing({})} style={{ color: LIME }} className="text-base font-bold inline-flex items-center gap-1.5 py-1">
+          <Target size={15} color={LIME} /> Set a Lift Goal
+        </button>
+      ) : (
+      <div style={{ background: INK_2, borderTop: `2px solid ${LIME}` }} className={`rounded-lg px-4 py-3 text-center w-full ${className}`}>
           <>
             <div className="flex items-center justify-between mb-1.5">
               <span className="w-12" />
@@ -71,8 +71,8 @@ export default function LiftGoalCard({ userId, active = true, refreshKey, classN
               );
             })}
           </>
-        )}
       </div>
+      )}
       {editing && (
         <LiftGoalSheet
           goal={editing.id ? editing : null}

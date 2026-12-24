@@ -583,8 +583,10 @@ export default function BirdseyeTab({ userId, onOpenWorkout, onLogWorkout, onPla
           />
         )}
 
-        <RoutineCard routine={routine} liftDays={liftDays} weekStartDay={weekStartDay} onOpen={() => setShowRoutine(true)} />
-        <LiftGoalCard userId={userId} active={active} refreshKey={workouts.length} />
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 -mb-1">
+          <RoutineCard routine={routine} liftDays={liftDays} weekStartDay={weekStartDay} onOpen={() => setShowRoutine(true)} />
+          <LiftGoalCard userId={userId} active={active} refreshKey={workouts.length} />
+        </div>
 
         <WorkoutCalendar
           suppressHint={workouts.length === 0 && trackedGoals.length > 0 && !hintDismissed('goals', userId)}

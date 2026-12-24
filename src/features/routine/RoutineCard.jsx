@@ -8,7 +8,7 @@ import { INK_2, INK_3, PAPER, TEXT_SOFT, LIME, PLUM, BRICK, SKY } from '../../th
 export default function RoutineCard({ routine, liftDays = [], weekStartDay = 'sunday', onOpen }) {
   if (!routine?.items?.length) {
     return (
-      <button onClick={onOpen} style={{ color: LIME }} className="text-base font-bold -mb-1">Plan My Week</button>
+      <button onClick={onOpen} style={{ color: LIME }} className="text-base font-bold py-1">Plan My Week</button>
     );
   }
   const order = weekStartDay === 'monday' ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
@@ -20,7 +20,7 @@ export default function RoutineCard({ routine, liftDays = [], weekStartDay = 'su
     itemsOf(routine, 'flexibility').some((i) => i.day === d) && { k: 'flx', Icon: PersonStanding, color: BRICK },
   ].filter(Boolean);
   return (
-    <div style={{ background: INK_2, borderTop: `2px solid ${LIME}` }} className="rounded-lg px-4 py-2.5 text-center">
+    <div style={{ background: INK_2, borderTop: `2px solid ${LIME}` }} className="rounded-lg px-4 py-2.5 text-center w-full">
       <div className="flex items-center justify-between mb-1.5">
         <span className="w-10" />
         <span style={{ color: PAPER }} className="text-base font-medium">Weekly Routine</span>

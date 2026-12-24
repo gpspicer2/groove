@@ -3719,7 +3719,7 @@ function PairChooser({ exercise, next, others = [], onNext, onPickExisting, onOt
                 ))}
               </div>
               <div className="flex gap-2 mb-2">
-                <input value={custom} onChange={(e) => setCustom(titleCaseLive(e.target.value))} placeholder="Or type your own" style={{ background: INK_3, color: PAPER }} className="flex-1 min-w-0 rounded-md px-3 py-2.5 text-sm outline-none" />
+                <input value={custom} onChange={(e) => setCustom(titleCaseLive(e.target.value))} onFocus={keepInView} placeholder="Or type your own" style={nameBoxStyle} className="flex-1 min-w-0 rounded-md px-3 py-2.5 text-base outline-none" />
                 <button disabled={!custom.trim()} onClick={() => onCardio(titleCaseWords(custom))} style={{ background: custom.trim() ? AMBER : INK_3, color: custom.trim() ? ON_AMBER : TEXT_SOFT }} className="shrink-0 rounded-md px-4 py-2.5 text-sm font-medium">Use</button>
               </div>
             </>
@@ -3923,13 +3923,15 @@ function SwapPicker({ exercise, usedNames, location, onPick, onClose }) {
       });
     });
   }
-  const rest = pool.filter((e) => !similar.some((s) => s.name === e.name));
+  const q = custom.trim();
+  const rest = pool.filter((e) => !similar.some((s) => s.name === e.name) && (!q || wordsMatch(e.name, q)));
+  const similarShown = similar.filter((e) => !q || wordsMatch(e.name, q));
   const swapRow = (e, g) => (
     <button
       key={e.name}
       onClick={() => onPick(isAerobic ? e : { ...e, muscleGroup: g })}
       style={{ background: INK_3, color: PAPER }}
-      className="w-full text-center rounded-md px-4 py-3 text-sm"
+      className="w-full text-center rounded-md px-2.5 py-2.5 text-[13px] leading-tight"
     >
       {e.name}
     </button>
@@ -3952,32 +3954,14 @@ function SwapPicker({ exercise, usedNames, location, onPick, onClose }) {
             <X size={18} />
           </button>
         </div>
-        {!isAerobic && allGroups.length > 1 && (
-          <div className="flex flex-wrap justify-center gap-1.5 mb-3">
-            {allGroups.map((g) => (
-              <button key={g} onClick={() => setGroup(g)} style={{ background: group === g ? SKY : INK_3, color: group === g ? INK : PAPER_DIM }} className="px-3 py-1.5 rounded-full text-sm">{g}</button>
-            ))}
-          </div>
-        )}
-        {pool.length === 0 ? (
-          <div style={{ color: TEXT_SOFT }} className="text-sm py-4 text-center">
-            No other {group.toLowerCase()} {isAerobic ? 'activities' : 'exercises'} left to pick from.
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {similar.length > 0 && <div style={{ color: SKY }} className="text-xs font-medium pt-1 pb-0.5 text-center">Similar Lifts</div>}
-            {similar.map((e) => swapRow(e, e.muscleGroup))}
-            {similar.length > 0 && rest.length > 0 && <div style={{ color: TEXT_SOFT }} className="text-xs font-medium pt-2 pb-0.5 text-center">More {group}</div>}
-            {rest.map((e) => swapRow(e, group))}
-          </div>
-        )}
-        <div className="flex items-center gap-2 mt-3 pt-3" style={{ borderTop: `1px dashed ${INK_3}` }}>
+        <div className="flex items-center gap-2 mb-2.5">
           <input
             value={custom}
             onChange={(e) => setCustom(titleCaseLive(e.target.value))}
-            placeholder="Or type your own"
-            style={{ background: INK_3, color: PAPER }}
-            className="flex-1 min-w-0 rounded-md px-3 py-2.5 text-sm outline-none"
+            onFocus={keepInView}
+            placeholder={isAerobic ? 'Search or type your own' : 'Search or type your own exercise'}
+            style={nameBoxStyle}
+            className="flex-1 min-w-0 rounded-md px-3 py-2.5 text-base outline-none"
           />
           <button
             disabled={!custom.trim()}
@@ -3988,6 +3972,26 @@ function SwapPicker({ exercise, usedNames, location, onPick, onClose }) {
             {choosing ? 'Use' : 'Swap'}
           </button>
         </div>
+        {!isAerobic && !isFlex && <SimilarSuggestions flip query={custom} group={group} location={location} exclude={[exercise?.name, ...(usedNames || [])]} onPick={(e) => onPick({ name: e.name, muscleGroup: e.muscleGroup, sets: e.sets, reps: e.reps, kind: e.kind })} />}
+        {!isAerobic && allGroups.length > 1 && (
+          <div className="flex gap-1.5 mb-3 overflow-x-auto flex-nowrap -mx-1 px-1 [scrollbar-width:none]" data-no-swipe>
+            {allGroups.map((g) => (
+              <button key={g} onClick={() => setGroup(g)} style={{ background: group === g ? SKY : INK_3, color: group === g ? INK : PAPER_DIM }} className="px-3 py-1.5 rounded-full text-[13px] shrink-0 whitespace-nowrap">{g}</button>
+            ))}
+          </div>
+        )}
+        {similarShown.length + rest.length === 0 ? (
+          <div style={{ color: TEXT_SOFT }} className="text-sm py-3 text-center">
+            {q ? 'Nothing in this list matches. Tap Swap to use what you typed.' : `No other ${group.toLowerCase()} ${isAerobic ? 'activities' : 'exercises'} left to pick from.`}
+          </div>
+        ) : (
+          <div>
+            {similarShown.length > 0 && <div style={{ color: SKY }} className="text-xs font-medium pb-1 text-center">Similar Lifts</div>}
+            <div className="grid grid-cols-2 gap-1.5">{similarShown.map((e) => swapRow(e, e.muscleGroup))}</div>
+            {similarShown.length > 0 && rest.length > 0 && <div style={{ color: TEXT_SOFT }} className="text-xs font-medium pt-2.5 pb-1 text-center">More {group}</div>}
+            <div className="grid grid-cols-2 gap-1.5">{rest.map((e) => swapRow(e, group))}</div>
+          </div>
+        )}
         {!isAerobic && !isFlex && <SimilarSuggestions query={custom} group={group} location={location} exclude={[exercise?.name, ...(usedNames || [])]} onPick={(e) => onPick({ name: e.name, muscleGroup: e.muscleGroup, sets: e.sets, reps: e.reps, kind: e.kind })} />}
       </div>
     </div>
@@ -4028,64 +4032,68 @@ function DrillSwapSheet({ name, current, onPick, onClose }) {
 }
 
 // Closest library moves to what is being typed (see similarMoves), so a typed "squats" offers Back Squat, Front Squat, Goblet Squat...
+// Typing boxes for exercise names: clearly outlined on the card, 16 px (no phone zoom), and scrolled into view
+// above the keyboard when tapped, so you can always see what you are typing.
+const nameBoxStyle = { background: INK, color: PAPER, border: `1.5px solid ${TEXT_SOFT}` };
+const keepInView = (e) => { const el = e.target; setTimeout(() => { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch { /* old browser */ } }, 320); };
+const wordsMatch = (name, q) => { const w = String(q || '').toLowerCase().split(/\s+/).filter(Boolean); const n = name.toLowerCase(); return w.every((x) => n.includes(x)); };
+
 function SimilarSuggestions({ query, group, location, kinds, exclude = [], onPick, flip = false }) {
   const found = similarMoves(query, { group, location, kinds, exclude, limit: 5 });
   const exact = found.some((e) => e.name.toLowerCase() === String(query || '').trim().toLowerCase());
   if (found.length === 0 || exact) return null;
   return (
-    <div className={flip ? 'mb-2' : 'mt-2'}>
-      <div style={{ color: TEXT_SOFT }} className="text-xs text-center mb-1">Did You Mean</div>
-      <div className="flex flex-wrap justify-center gap-1.5">
-        {found.map((e) => (
-          <button key={e.name} onClick={() => onPick(e)} style={{ background: INK_3, color: PAPER }} className="rounded-full px-3 py-1.5 text-sm">
-            {e.name}
-          </button>
-        ))}
-      </div>
+    <div className={`flex items-center gap-1.5 overflow-x-auto flex-nowrap -mx-1 px-1 [scrollbar-width:none] ${flip ? 'mb-2' : 'mt-2'}`} data-no-swipe>
+      <span style={{ color: TEXT_SOFT }} className="text-[12px] shrink-0">Did you mean</span>
+      {found.map((e) => (
+        <button key={e.name} onClick={() => onPick(e)} style={{ background: INK_3, color: PAPER }} className="rounded-full px-3 py-1 text-[13px] shrink-0 whitespace-nowrap">
+          {e.name}
+        </button>
+      ))}
     </div>
   );
 }
 
 function MovementPicker({ label, group, setGroup, name, setName, location }) {
-  const libraryOptions = filterByLocation(EXERCISE_LIBRARY[group] || [], location);
+  const libraryOptions = filterByLocation(EXERCISE_LIBRARY[group] || [], location).filter((e) => !name.trim() || wordsMatch(e.name, name));
   return (
     <div className="mb-3">
       {label && <div style={{ color: SKY }} className="text-sm mb-2 text-center">{label}</div>}
-      <div style={{ color: TEXT_SOFT }} className="text-sm mb-2 text-center">Muscle Group</div>
-      <div className="flex flex-wrap justify-center gap-2 mb-3">
+      <input
+        type="text"
+        value={name}
+        onChange={(e) => setName(titleCaseLive(e.target.value))}
+        onFocus={keepInView}
+        placeholder="Type an exercise, or pick below"
+        style={nameBoxStyle}
+        className="w-full rounded-md px-3 py-2.5 text-base outline-none mb-2"
+      />
+      <SimilarSuggestions flip query={name} group={group} location={location} onPick={(e) => { setGroup(e.muscleGroup); setName(e.name); }} />
+      <div className="flex gap-1.5 mb-2 overflow-x-auto flex-nowrap -mx-1 px-1 [scrollbar-width:none]" data-no-swipe>
         {MUSCLE_GROUPS.map((g) => (
           <button
             key={g}
             onClick={() => setGroup(g)}
             style={{ background: group === g ? SKY : INK_3, color: group === g ? INK : PAPER_DIM }}
-            className="px-3 py-1.5 rounded-full text-sm"
+            className="px-3 py-1.5 rounded-full text-[13px] shrink-0 whitespace-nowrap"
           >
             {g}
           </button>
         ))}
       </div>
-      <div style={{ color: TEXT_SOFT }} className="text-sm mb-2 text-center">Pick from the library, or type your own</div>
-      <div className="flex flex-wrap justify-center gap-2 mb-3">
+      <div className="grid grid-cols-2 gap-1.5 max-h-44 overflow-y-auto">
         {libraryOptions.map((ex) => (
           <button
             key={ex.name}
             onClick={() => setName(ex.name)}
-            style={{ background: name === ex.name ? SKY : INK_3, color: name === ex.name ? INK : PAPER_DIM }}
-            className="px-3 py-1.5 rounded-full text-sm"
+            style={{ background: name === ex.name ? SKY : INK_3, color: name === ex.name ? INK : PAPER }}
+            className="rounded-md px-2 py-2 text-[13px] leading-tight"
           >
             {ex.name}
           </button>
         ))}
+        {libraryOptions.length === 0 && <div style={{ color: TEXT_SOFT }} className="col-span-2 text-sm py-2 text-center">No match in {group}. Use what you typed.</div>}
       </div>
-      <SimilarSuggestions flip query={name} group={group} location={location} onPick={(e) => { setGroup(e.muscleGroup); setName(e.name); }} />
-      <input
-        type="text"
-        value={name}
-        onChange={(e) => setName(titleCaseLive(e.target.value))}
-        placeholder="Exercise name"
-        style={{ background: INK_3, color: PAPER }}
-        className="w-full rounded-md px-3 py-2.5 text-sm outline-none text-center"
-      />
     </div>
   );
 }
@@ -4168,9 +4176,10 @@ function AddExerciseToHistoryForm({ onAdd, onCancel }) {
         type="text"
         value={name}
         onChange={(e) => setName(titleCaseLive(e.target.value))}
+        onFocus={keepInView}
         placeholder="Exercise name"
-        style={{ background: INK_2, color: PAPER }}
-        className="w-full rounded-md px-3 py-2.5 text-sm outline-none text-center mb-2"
+        style={nameBoxStyle}
+        className="w-full rounded-md px-3 py-2.5 text-base outline-none text-center mb-2"
       />
       <div style={{ color: TEXT_SOFT }} className="text-sm mb-1.5 text-center">Muscle Group</div>
       <div className="flex flex-wrap justify-center gap-2 mb-2">
@@ -4355,9 +4364,10 @@ function AddStretchForm({ muscleGroups, usedNames, onAddStretch, onAddActivity, 
             value={custom}
             onChange={(e) => setCustom(titleCaseLive(e.target.value))}
             onKeyDown={(e) => { if (e.key === 'Enter') addCustom(); }}
+            onFocus={keepInView}
             placeholder="Or type your own stretch"
-            style={{ background: INK_3, color: PAPER }}
-            className="flex-1 min-w-0 rounded-md px-3 py-2.5 text-sm outline-none text-center"
+            style={nameBoxStyle}
+            className="flex-1 min-w-0 rounded-md px-3 py-2.5 text-base outline-none text-center"
           />
           <button
             onClick={addCustom}
