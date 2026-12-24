@@ -302,3 +302,4 @@ Greg ran the sign-up test (consent, health check, tour) and it works; consent go
 - Bio order (2026-12-24, Greg): in `GregBio.jsx` the "Exercise is planned, structured..." definition now comes right after "most people don't like exercise.", and "That's why Greg advocates for movement." follows it.
 - Bio order, revised (2026-12-24, Greg): what exercise is, then "That's why Greg advocates for movement.", then what movement is.
 - Bio trimmed (2026-12-24, Greg): same meaning, fewer words (mentor, "activity", "Greg helps you...").
+- Assault Bike (2026-12-24, Greg): added to `AEROBIC_ACTIVITIES_QUICK` after Stationary Bike (all cardio chip rows now show 10), the routine activity list, and the calorie rules (8.0 METs at moderate, before the generic bike rule; it gets the distance and mph boxes like other bikes).

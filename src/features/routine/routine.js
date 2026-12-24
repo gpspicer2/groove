@@ -42,7 +42,7 @@ export function useRoutine(userId) {
 
 export const KINDS = ['aerobic', 'nature', 'flexibility'];
 export const KIND_LABEL = { aerobic: 'Aerobic', nature: 'Nature', flexibility: 'Flexibility' };
-export const AEROBIC_CHOICES = ['Walking', 'Running', 'Cycling', 'Swimming', 'Elliptical', 'Hiking', 'Rowing', 'Dancing'];
+export const AEROBIC_CHOICES = ['Walking', 'Running', 'Cycling', 'Assault Bike', 'Swimming', 'Elliptical', 'Hiking', 'Rowing', 'Dancing'];
 export const FLEX_CHOICES = ['Stretching', 'Yoga', 'Foam Rolling', 'Mobility Work', 'Pilates', 'Tai Chi'];
 export const MINUTE_CHOICES = [10, 15, 20, 30, 45, 60, 90, 120];
 export const NATURE_TITLE = 'Time in Nature';
