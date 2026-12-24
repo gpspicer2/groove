@@ -24,7 +24,7 @@ const STEPS = [
   },
   {
     tab: 'birdseye', selector: '[data-tour="tab-birdseye"]', pos: 'top', color: LIME, title: 'Birdseye',
-    body: "Your overview: weekly goals (tap the (i) beside any goal to see why it is set where it is, and tap Weekly Goals to reorder them; includes 120 minutes a week in nature, which any outdoor workout counts toward; finish a goal and its bar turns into a spinning disco ball), a calendar for logging and planning workouts, your training program once you start one, and your progress over time.",
+    body: "Your overview: weekly goals (tap the (i) beside any goal to see why it is set where it is, and tap Weekly Goals to reorder them; includes 120 minutes a week in nature, which any outdoor workout counts toward; finish a goal and its bar turns into a spinning disco ball), a Weekly Routine (tap Plan My Week to map your aerobic, nature and flexibility days onto the calendar), Lift Goals (like 185 lb on bench by a date), a calendar for logging and planning workouts, your training program once you start one, and your progress over time.",
   },
   {
     tab: 'move', selector: '[data-tour="tab-move"]', pos: 'top', color: SKY, title: 'Move',

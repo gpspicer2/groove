@@ -1769,10 +1769,10 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
           </div>
         )}
         {!planning && !startingPlan && !movementMode && !aerobicSession && (
-          <div className="mb-2 flex items-center justify-center gap-1.5 flex-wrap">
-            <span style={{ color: TEXT_SOFT }} className="text-[13px]">Quick Log</span>
+          <div className="mb-2 flex items-center gap-1.5 overflow-x-auto flex-nowrap -mx-1 px-1 [scrollbar-width:none]" data-no-swipe>
+            <span style={{ color: TEXT_SOFT }} className="text-[13px] shrink-0 pr-0.5">Quick Log</span>
             {quickAerobicNames.map((n) => (
-              <button key={n} onClick={() => beginQuickAerobic(n)} style={{ background: INK_2, color: SKY, border: `1px solid ${SKY}` }} className="rounded-full px-3 py-1.5 text-sm font-medium">{n}</button>
+              <button key={n} onClick={() => beginQuickAerobic(n)} style={{ background: INK_2, color: SKY }} className="rounded-full px-3 py-1 text-[13px] font-medium shrink-0 whitespace-nowrap">{n}</button>
             ))}
           </div>
         )}
@@ -2087,12 +2087,12 @@ function StartWorkout({
 
   return (
     <div data-tour={dataTour} style={{ background: INK_2, borderTop: `2px solid ${SKY}` }} className="rounded-lg px-4 py-3 mb-2">
-      <div className="flex items-center justify-center gap-2 mb-2">
+      <div className="flex flex-wrap items-center justify-center gap-1.5 mb-2">
         {!planning && (
           <button
             onClick={() => onSelectDate(todayLocalISO())}
             style={{ background: isToday ? SKY : INK_3, color: isToday ? INK : PAPER_DIM }}
-            className="rounded-full px-3.5 py-1 text-sm font-medium"
+            className="rounded-full px-3 py-1 text-[13px] font-medium"
           >
             Today
           </button>
@@ -2102,7 +2102,7 @@ function StartWorkout({
             type="button"
             tabIndex={-1}
             style={{ background: !isToday || planning ? SKY : INK_3, color: !isToday || planning ? INK : PAPER_DIM }}
-            className="rounded-full px-3.5 py-1 text-sm font-medium"
+            className="rounded-full px-3 py-1 text-[13px] font-medium"
           >
             {planning ? friendlyDate : isToday ? 'Past Date' : friendlyDate}
           </button>
@@ -2119,6 +2119,16 @@ function StartWorkout({
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
           />
         </div>
+        {selectedLocation && !showProgramOffer && !editLoc && (
+          <button onClick={() => setEditLoc(true)} style={{ background: INK_3, color: PAPER }} className="rounded-full px-3 py-1 text-[13px] font-medium">
+            {locationEmojis(selectedLocation, gender)[0]} {selectedLocation}
+          </button>
+        )}
+        {selectedLocation && !showProgramOffer && !editLoc && movementMode && !editMode && (
+          <button onClick={() => setEditMode(true)} style={{ background: INK_3, color: PAPER }} className="rounded-full px-3 py-1 text-[13px] font-medium">
+            {MODE_EMOJI[movementMode]} {modeLabel(movementMode)}
+          </button>
+        )}
       </div>
       {(!selectedLocation || editLoc) && (<>
       <div ref={locationHeadingRef} style={{ color: PAPER }} className="text-base font-medium mb-2 text-center">
@@ -2163,23 +2173,11 @@ function StartWorkout({
 
       {selectedLocation && !showProgramOffer && (
         <>
-          {selectedLocation && !editLoc && (
-            <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
-              <button onClick={() => setEditLoc(true)} style={{ background: INK_3, color: PAPER }} className="rounded-full px-3.5 py-1.5 text-sm font-medium">
-                {locationEmojis(selectedLocation, gender)[0]} {selectedLocation}
-              </button>
-              {movementMode && !editMode && (
-                <button onClick={() => setEditMode(true)} style={{ background: INK_3, color: PAPER }} className="rounded-full px-3.5 py-1.5 text-sm font-medium">
-                  {MODE_EMOJI[movementMode]} {modeLabel(movementMode)}
-                </button>
-              )}
-            </div>
-          )}
           {(!movementMode || editMode) && (<>
-          <div ref={modeHeadingRef} style={{ color: modeMissing ? BRICK : PAPER }} className="text-base font-medium mb-2 text-center">
+          <div ref={modeHeadingRef} style={{ color: modeMissing ? BRICK : PAPER }} className="text-sm font-medium mb-1.5 text-center">
             What kind of workout?{modeMissing ? ' Pick one to continue' : ''}
           </div>
-          <div className="grid grid-cols-4 gap-1.5 mb-3">
+          <div className="grid grid-cols-4 gap-1.5 mb-2">
             {['Aerobic', 'Resistance', 'Flexibility', 'Combined'].map((mode) => {
               const selected = movementMode === mode;
               return (
@@ -2187,9 +2185,9 @@ function StartWorkout({
                   key={mode}
                   onClick={() => { onSelectMode(mode); setEditMode(false); }}
                   style={{ background: selected ? SKY : INK_3, color: selected ? INK : PAPER }}
-                  className="rounded-xl px-0.5 py-2.5 flex flex-col items-center gap-0.5"
+                  className="rounded-xl px-0.5 py-2 flex flex-col items-center gap-0.5"
                 >
-                  <span className="text-xl leading-none">{MODE_EMOJI[mode]}</span>
+                  <span className="text-lg leading-none">{MODE_EMOJI[mode]}</span>
                   <span className="text-[13px] font-medium">{modeLabel(mode)}</span>
                 </button>
               );
@@ -2521,13 +2519,13 @@ function StartWorkout({
         <button
           onClick={handleStartClick}
           style={{ background: canStart ? SKY : INK_3, color: canStart ? INK : TEXT_SOFT }}
-          className="w-full rounded-xl py-3 text-base font-medium mt-1"
+          className="w-full rounded-xl py-2.5 text-base font-medium"
         >
           {planning ? '📅 Save Plan' : <>🪩 Log Workout{startEmoji}</>}
         </button>
       )}
       {!showProgramOffer && !canStart && (
-        <div style={{ color: TEXT_SOFT }} className="text-sm text-center mt-1.5">
+        <div style={{ color: TEXT_SOFT }} className="text-[13px] text-center mt-1">
           {!selectedLocation ? 'First, pick where you are moving.'
             : !movementMode ? 'Next, pick a type of workout.'
             : movementMode === 'Aerobic' ? 'Pick an activity to get started.'

@@ -488,3 +488,7 @@ alter table public.profiles add column if not exists movement_experience jsonb;
 -- Nature goal (optional: the app keeps a copy on each phone until this is run)
 alter table public.profiles add column if not exists track_nature_goal boolean default true;
 alter table public.profiles add column if not exists nature_goal_minutes smallint default 120;
+
+-- Lift goals (Birdseye > Lift Goals) and the weekly routine (Birdseye > Plan My Week). The app keeps a copy on each phone until this is run.
+alter table public.profiles add column if not exists lift_goals jsonb;
+alter table public.profiles add column if not exists routine jsonb;

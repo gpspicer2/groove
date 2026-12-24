@@ -26,7 +26,11 @@ import FirstTimeHint, { hintDismissed } from '../onboarding/FirstTimeHint';
 import { distinctDays } from '../../lib/days';
 import GoalCelebration from './GoalCelebration';
 import { useProgram } from '../program/useProgram';
-import { programPlans, normalizeMoves } from '../program/programs';
+import { programPlans, normalizeMoves, hasChosenDays } from '../program/programs';
+import { useRoutine, routinePlans } from '../routine/routine';
+import RoutineSheet from '../routine/RoutineSheet';
+import RoutineCard from '../routine/RoutineCard';
+import LiftGoalCard from '../goals/LiftGoalCard';
 import ProgramSheet from '../program/ProgramSheet';
 import { ProgramWeekCard, MoveProgramLink, useProgramWeek } from '../program/ProgramCards';
 import MuscleBalance from './MuscleBalance';
@@ -103,6 +107,8 @@ export default function BirdseyeTab({ userId, onOpenWorkout, onLogWorkout, onPla
   const [trackNature, setTrackNature] = useState(() => readNature(userId).track !== false);
   const [natureGoal, setNatureGoal] = useState(() => readNature(userId).minutes || NATURE_GOAL_MINUTES);
   const [natureBase, setNatureBase] = useState({});
+  const { routine, save: saveRoutine } = useRoutine(userId);
+  const [showRoutine, setShowRoutine] = useState(false);
   const [goalInfo, setGoalInfo] = useState(null); // the goal whose (i) was tapped
   const [goalOrder, setGoalOrder] = useState(() => { try { return JSON.parse(localStorage.getItem(`groove:goalOrder:${userId}`) || 'null') || []; } catch { return []; } });
   const orderedModes = [...goalOrder.filter((m) => DEFAULT_ORDER.includes(m)), ...DEFAULT_ORDER.filter((m) => !goalOrder.includes(m))];
@@ -384,11 +390,16 @@ export default function BirdseyeTab({ userId, onOpenWorkout, onLogWorkout, onPla
   weekEnd.setDate(weekStart.getDate() + 7);
   // Your program's sessions on the days you picked, alongside your own plans.
   const doneProgramIds = new Set((programWeek?.sessions || []).filter((x) => x.done).map((x) => x.id));
-  const calendarPlans = [...plans, ...(program ? programPlans(program, weekStartDay, doneProgramIds) : [])];
+  // Your weekly routine (aerobic, nature, flexibility days) fills the calendar the same way; what is already logged today drops off.
+  const routineDone = (kind, dateStr) => workouts.some((w) => dayKey(new Date(w.started_at)) === dateStr
+    && (kind === 'aerobic' ? hasAerobic(w) : kind === 'flexibility' ? hasFlexibility(w) : natureMinutes(w, natureBase) > 0));
+  const calendarPlans = [...plans, ...(program ? programPlans(program, weekStartDay, doneProgramIds) : []), ...routinePlans(routine, routineDone)];
+  const liftDays = program && hasChosenDays(program) ? program.weekdays : [];
   let plannedAerobicMinutes = 0;
   let plannedAerobicSessions = 0;
   let plannedResistance = 0;
   let plannedFlexibility = 0;
+  let plannedNatureMinutes = 0;
   calendarPlans.forEach((p) => {
     if (p.planned_for < dayKey(now)) return; // missed plans don't count as upcoming progress
     const day = new Date(`${p.planned_for}T12:00:00`);
@@ -397,6 +408,7 @@ export default function BirdseyeTab({ userId, onOpenWorkout, onLogWorkout, onPla
     if (kinds.has('aerobic')) { plannedAerobicMinutes += planMinutes(p); plannedAerobicSessions += 1; }
     if (kinds.has('resistance')) plannedResistance += 1;
     if (kinds.has('flexibility')) plannedFlexibility += 1;
+    if (p.details?.nature) plannedNatureMinutes += planMinutes(p);
   });
   liveThisWeek.forEach((w) => {
     if (hasResistance(w)) plannedResistance += 1;
@@ -466,7 +478,7 @@ export default function BirdseyeTab({ userId, onOpenWorkout, onLogWorkout, onPla
     trackResistanceGoal && { mode: 'Resistance', label: 'Resistance', icon: Dumbbell, color: SKY, count: resistanceThisWeek, goal: resistanceGoal, planned: plannedResistance, field: 'resistance_goal' },
     trackFlexibilityGoal && { mode: 'Flexibility', label: 'Flexibility', icon: PersonStanding, color: BRICK, count: flexibilityThisWeek, goal: flexibilityGoal, planned: plannedFlexibility, field: 'flexibility_goal' },
     trackBalanceGoal && { mode: 'Balance', label: 'Balance', icon: Footprints, color: VIOLET, count: balanceThisWeek, goal: balanceGoal, planned: 0, field: 'balance_goal' },
-    trackNature && { mode: 'Nature', label: 'Nature', icon: Trees, color: LIME, count: natureThisWeek, goal: natureGoal, planned: 0, unit: 'min' },
+    trackNature && { mode: 'Nature', label: 'Nature', icon: Trees, color: LIME, count: natureThisWeek, goal: natureGoal, planned: plannedNatureMinutes, unit: 'min' },
   ].filter(Boolean).sort((a, b) => orderedModes.indexOf(a.mode) - orderedModes.indexOf(b.mode));
 
   return (
@@ -571,6 +583,9 @@ export default function BirdseyeTab({ userId, onOpenWorkout, onLogWorkout, onPla
           />
         )}
 
+        <RoutineCard routine={routine} liftDays={liftDays} weekStartDay={weekStartDay} onOpen={() => setShowRoutine(true)} />
+        <LiftGoalCard userId={userId} active={active} refreshKey={workouts.length} />
+
         <WorkoutCalendar
           suppressHint={workouts.length === 0 && trackedGoals.length > 0 && !hintDismissed('goals', userId)}
           userId={userId}
@@ -595,6 +610,13 @@ export default function BirdseyeTab({ userId, onOpenWorkout, onLogWorkout, onPla
         <Progress userId={userId} profile={profile} active={active} weekStartDay={weekStartDay} hideScale={(program?.goals || [program?.goal]).includes('fat_loss')} />
       </div>
 
+      {showRoutine && (
+        <RoutineSheet
+          routine={routine} liftDays={liftDays} weekStartDay={weekStartDay}
+          goals={{ aerobic: aerobicGoalMinutes, nature: natureGoal, flexibility: flexibilityGoal, trackAerobic: trackAerobicGoal, trackNature, trackFlexibility: trackFlexibilityGoal }}
+          onSave={saveRoutine} onClose={() => setShowRoutine(false)}
+        />
+      )}
       {showProgramSheet && <ProgramSheet userId={userId} program={program} onSave={saveProgram} onClose={() => setShowProgramSheet(false)} weekStartDay={weekStartDay} initialStep={programSheetStep} />}
 
       {quickLogPlan && <QuickLogSheet plan={quickLogPlan} saving={quickLogSaving} onConfirm={(v) => logPlanNow(quickLogPlan, v)} onClose={() => setQuickLogPlan(null)} />}
