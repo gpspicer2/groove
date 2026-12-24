@@ -42,13 +42,25 @@ export function planMinutes(plan) {
   return planKinds(plan).has('aerobic') ? Number(plan?.details?.minutes) || DEFAULT_PLAN_MINUTES : 0;
 }
 
+// Running, jogging, sprints, jump rope, the assault bike and HIIT are planned as vigorous (they count double toward the
+// aerobic goal, like logged vigorous minutes); everything else is assumed moderate. A plan can also say so itself.
+const VIGOROUS_RE = /\b(run|running|jog|jogging|sprint|sprints|jump rope|assault bike|hiit)\b/i;
+export function planIsVigorous(plan) {
+  if (!planKinds(plan).has('aerobic')) return false;
+  const d = plan?.details;
+  if (d?.intensity) return d.intensity === 'Vigorous';
+  return VIGOROUS_RE.test([plan?.title, ...(d?.activities || [])].join(' '));
+}
+// Planned aerobic minutes as moderate-equivalent minutes (vigorous counts double), the unit the weekly goal uses.
+export const planEqMinutes = (plan) => planMinutes(plan) * (planIsVigorous(plan) ? 2 : 1);
+
 // One short line describing a plan, e.g. "Resistance · Hypertrophy · At the Gym".
 export function planSummary(plan) {
   const d = plan?.details;
   if (!d) return '';
   const parts = hasDetails(plan) ? [modeLabel(d.mode), d.style, d.location] : (d.groups?.length ? [d.groups.join(', ')] : []);
   const minutes = planMinutes(plan);
-  if (minutes) parts.push(`${minutes} min`);
+  if (minutes) parts.push(`${minutes} min${planIsVigorous(plan) ? ' · Vigorous' : ''}`);
   return parts.filter(Boolean).join(' · ');
 }
 

@@ -75,7 +75,9 @@ export function routinePlans(routine, isDone = () => false, horizonDays = 28) {
 // What the routine adds up to in a week, for the sheet's totals.
 export function routineTotals(routine) {
   const sum = (k) => itemsOf(routine, k).reduce((n, i) => n + (Number(i.minutes) || 0), 0);
-  return { aerobic: sum('aerobic'), nature: sum('nature'), flexibility: itemsOf(routine, 'flexibility').length };
+  // Aerobic is in moderate-equivalent minutes: running and other vigorous activities count double.
+  const aerobicEq = itemsOf(routine, 'aerobic').reduce((n, i) => n + (Number(i.minutes) || 0) * (/\b(run|running|jog|jogging|sprint|jump rope|assault bike|hiit)\b/i.test(i.activity || '') ? 2 : 1), 0);
+  return { aerobic: aerobicEq, nature: sum('nature'), flexibility: itemsOf(routine, 'flexibility').length };
 }
 
 // A starting routine from the member's goals, avoiding days already taken by lifting. busy: Set of weekdays (0-6).

@@ -16,7 +16,7 @@ import ScreeningStatus from '../screening/ScreeningStatus';
 import CoachMessages from '../message/CoachMessages';
 import NewLookNote from '../message/NewLookNote';
 import { PlanFormPopup, PlannedWorkoutPopup, QuickLogSheet } from '../plan/PlanPopups';
-import { planKinds, planMinutes, planSummary, hasDetails } from '../plan/plan';
+import { planKinds, planMinutes, planEqMinutes, planSummary, hasDetails } from '../plan/plan';
 import { needsClearance } from '../screening/screening';
 import { buildRecap, dayKey } from './weekly';
 import { CLIENT_NUDGE_DAYS, calendarDaysBetween } from '../../lib/activityGap';
@@ -406,7 +406,7 @@ export default function BirdseyeTab({ userId, onOpenWorkout, onLogWorkout, onPla
     const day = new Date(`${p.planned_for}T12:00:00`);
     if (day >= weekEnd) return;
     const kinds = planKinds(p);
-    if (kinds.has('aerobic')) { plannedAerobicMinutes += planMinutes(p); plannedAerobicSessions += 1; }
+    if (kinds.has('aerobic')) { plannedAerobicMinutes += planEqMinutes(p); plannedAerobicSessions += 1; }
     if (kinds.has('resistance')) plannedResistance += 1;
     if (kinds.has('flexibility')) plannedFlexibility += 1;
     if (p.details?.nature) plannedNatureMinutes += planMinutes(p);
