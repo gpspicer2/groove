@@ -18,6 +18,7 @@ import { logMeasurement } from '../../lib/measurements';
 import Trends from '../birdseye/Trends';
 import { getAutoStartRestTimer } from '../../restPreference';
 import { INK, INK_2, INK_3, PAPER, PAPER_DIM, TEXT_SOFT, SKY, LIME, BRICK, AMBER, VIOLET, MOSS, ON_AMBER, PLUM } from '../../theme';
+import { fetchAllSets } from '../../lib/pagedSets';
 import { workoutTitle, shortWorkoutTitle, plural, modeLabel, MODE_EMOJI, STYLE_EMOJI, MUSCLE_GROUPS, EXERCISE_LIBRARY, FLEXIBILITY_LIBRARY, FLEXIBILITY_ACTIVITIES, MOVEMENT_MODES, AEROBIC_ACTIVITIES_QUICK, LIFESTYLE_ACTIVITIES, TRAINING_STYLES, STYLE_CONFIG, LOCATION_EQUIPMENT, WORKOUT_LOCATIONS, locationEmojis, filterByLocation, generateWorkout, holdReps, repsFor, isCompound, LEGS_BUNDLE, ARMS_BUNDLE, generateFlexibilityPlan, generateFoamRollPlan, generateFoamRollsForGroups, findKnownMove, similarMoves, variationFor, beginnerAvoid, STARTER_SESSION, generateCooldown, BALANCE_ACTIVITIES, generateDynamicWarmup, suggestNextWeight, BODY_AREAS, avoidForAreas, areaLabel, liftFamily, DYNAMIC_WARMUP_LIBRARY, DRILL_INFO, plateAlias } from './exerciseLibrary';
 import CheckInSheet from './CheckInSheet';
 import ReadinessSheet from './ReadinessSheet';
@@ -401,7 +402,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
     if (!user?.id) return;
     const [workoutRes, setRes, profileRes, programRes] = await Promise.all([
       supabase.from('workouts').select('*').eq('user_id', user.id).order('started_at', { ascending: false }),
-      supabase.from('workout_sets').select('*').eq('user_id', user.id).order('set_number', { ascending: true }),
+      fetchAllSets(user.id),
       user ? supabase.from('profiles').select('bodyweight_lb').eq('id', user.id).maybeSingle() : Promise.resolve({ data: null }),
       user ? supabase.from('programs').select('id, name').eq('client_id', user.id).order('created_at', { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
     ]);
@@ -410,7 +411,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
       return;
     }
     setWorkouts(workoutRes.data.map(mapWorkout));
-    setSets(setRes.data.map(mapSet));
+    setSets([...setRes.data].sort((a, b) => (a.set_number ?? 0) - (b.set_number ?? 0)).map(mapSet));
     setBodyweight(profileRes.data?.bodyweight_lb != null ? Number(profileRes.data.bodyweight_lb) : null);
     if (user) {
       const rmRes = await supabase.from('estimated_1rms').select('exercise_name, estimated_1rm_lb').eq('user_id', user.id).order('created_at', { ascending: false });
@@ -5111,13 +5112,14 @@ function ExerciseCard({
   const lastLabel = splitDist(lastRaw).variant;
   // Show the grip/bar on each logged set only when the sets differ (or it changes every set); the chip above already says it.
   const mixedVariants = Boolean(variation?.perSet) || new Set(loggedSets.map((x) => x.distance).filter(Boolean)).size > 1;
-  const [variant, setVariant] = useState(variation && !variation.perSet && variation.options.includes(lastLabel) ? lastLabel : null);
+  const [variant, setVariant] = useState(() => (variation && !variation.perSet && variation.options.includes(lastLabel) ? lastLabel : variation && !variation.perSet && variation.label !== 'Grip' && variation.options.includes(readSetup(exercise.name).variant) ? readSetup(exercise.name).variant : null));
   const [eachSide, setEachSide] = useState(() => (lastRaw ? splitDist(lastRaw).each : loadEach(exercise.name)));
   const sideOk = isSideEligible(exercise, variant);
   const deficitOk = isDeficitEligible(exercise);
   const [deficit, setDeficit] = useState(() => splitDist(lastRaw).deficit);
   const plateOk = isPlateOptionEligible(exercise);
-  const [plate, setPlate] = useState(() => splitDist(lastRaw).plate);
+  const [plate, setPlate] = useState(() => (lastRaw ? splitDist(lastRaw).plate : Boolean(readSetup(exercise.name).plate)));
+  useEffect(() => { writeSetup(exercise.name, { variant: variation && !variation.perSet && variation.label !== 'Grip' ? variant : null, plate: plateOk ? plate : false }); }, [variant, plate]); // eslint-disable-line react-hooks/exhaustive-deps
   const logWithVariant = (p) => { onLogSet('distance' in p ? p : { ...p, distance: joinDist(variant, sideOk && eachSide, deficitOk && deficit, plateOk && plate) }); if (variation?.perSet) setVariant(null); };
   // Last / Try follow the chosen variation once there is history for it.
   const lastV = (variant || (plateOk && plate)) && lastFor ? lastFor(variant, plateOk && plate) : null;
@@ -5248,14 +5250,12 @@ function ExerciseCard({
         )}
 
         {useBodyweight && <BodyweightNudge bodyweight={bodyweight} />}
-        {(variation || plateOk) && (
-          <div className="mb-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
-            {variation && <VariationChips inline variation={variation} value={variant} onChange={setVariant} />}
-            {plateOk && <VariationChips inline variation={PLATE_OPTION} value={plate ? 'Plate-Loaded' : null} onChange={(v) => setPlate(v === 'Plate-Loaded')} />}
-          </div>
-        )}
-        {sideOk && <SideCheck checked={eachSide} onChange={(v) => { setEachSide(v); saveEach(exercise.name, v); }} />}
-        {deficitOk && <SideCheck label="Deficit" checked={deficit} onChange={setDeficit} />}
+        <SetupRow
+          variation={variation} variant={variant} onVariant={setVariant}
+          plateOk={plateOk} plate={plate} onPlate={setPlate}
+          sideOk={sideOk} eachSide={eachSide} onEach={(v) => { setEachSide(v); saveEach(exercise.name, v); }}
+          deficitOk={deficitOk} deficit={deficit} onDeficit={setDeficit}
+        />
         <WeightRepsInput
           key={plateOk && plate ? 'plate' : 'std'} plateTag={Boolean(plateOk && plate)}
           exercise={exercise} style={style} bodyweight={bodyweight} last={lastShown} variantKey={variant} variantHasHistory={Boolean(lastV && lastV.matchedVariant)}
@@ -5279,6 +5279,41 @@ function ExerciseCard({
 }
 
 // Grip / handle / bar choice for an exercise (tap again to clear).
+// All the per-exercise choices (grip, bar or equipment, plate-loaded, one side at a time, deficit) live behind ONE small chip,
+// so an open lift stays clean. The chip says what is chosen; tap it to change. Pull-Ups (a grip every set) keep it open.
+const setupKey = (name) => `groove:setup:${(name || '').toLowerCase()}`;
+function readSetup(name) { try { return JSON.parse(localStorage.getItem(setupKey(name)) || '{}') || {}; } catch { return {}; } }
+function writeSetup(name, v) { try { localStorage.setItem(setupKey(name), JSON.stringify(v)); } catch { /* storage blocked */ } }
+function SetupRow({ variation, variant, onVariant, plateOk, plate, onPlate, sideOk, eachSide, onEach, deficitOk, deficit, onDeficit }) {
+  const any = Boolean(variation) || plateOk || sideOk || deficitOk;
+  const [open, setOpen] = useState(Boolean(variation?.perSet));
+  if (!any) return null;
+  const summary = [variant, plateOk && plate ? 'Plate-Loaded' : null, sideOk && eachSide ? 'One Side' : null, deficitOk && deficit ? 'Deficit' : null].filter(Boolean).join(' · ');
+  return (
+    <div className="mb-2">
+      <div className="flex justify-center">
+        <button
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          style={{ background: summary ? SKY : INK_3, color: summary ? INK : PAPER_DIM }}
+          className="rounded-full px-3 py-1 text-[13px] font-medium inline-flex items-center gap-1 max-w-full"
+        >
+          <span className="truncate">{summary ? `Setup: ${summary}` : 'Setup'}</span>
+          {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        </button>
+      </div>
+      {open && (
+        <div style={{ background: INK_3 }} className="rounded-lg mt-1.5 px-3 py-2.5 space-y-2">
+          {variation && <VariationChips inline variation={variation} value={variant} onChange={onVariant} />}
+          {plateOk && <VariationChips inline variation={PLATE_OPTION} value={plate ? 'Plate-Loaded' : null} onChange={(v) => onPlate(v === 'Plate-Loaded')} />}
+          {sideOk && <SideCheck checked={eachSide} onChange={onEach} />}
+          {deficitOk && <SideCheck label="Deficit" checked={deficit} onChange={onDeficit} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function VariationChips({ variation, value, onChange, inline = false }) {
   // A compact drop-down (the phone's own picker) instead of a row of chips: label on the left, the choice on the right.
   return (
@@ -5317,13 +5352,14 @@ function SupersetMember({ exercise, style, bodyweight, loggedSets, last, lastFor
   const lastLabel = splitDist(lastRaw).variant;
   // Show the grip/bar on each logged set only when the sets differ (or it changes every set); the chip above already says it.
   const mixedVariants = Boolean(variation?.perSet) || new Set(loggedSets.map((x) => x.distance).filter(Boolean)).size > 1;
-  const [variant, setVariant] = useState(variation && !variation.perSet && variation.options.includes(lastLabel) ? lastLabel : null);
+  const [variant, setVariant] = useState(() => (variation && !variation.perSet && variation.options.includes(lastLabel) ? lastLabel : variation && !variation.perSet && variation.label !== 'Grip' && variation.options.includes(readSetup(exercise.name).variant) ? readSetup(exercise.name).variant : null));
   const [eachSide, setEachSide] = useState(() => (lastRaw ? splitDist(lastRaw).each : loadEach(exercise.name)));
   const sideOk = isSideEligible(exercise, variant);
   const deficitOk = isDeficitEligible(exercise);
   const [deficit, setDeficit] = useState(() => splitDist(lastRaw).deficit);
   const plateOk = isPlateOptionEligible(exercise);
-  const [plate, setPlate] = useState(() => splitDist(lastRaw).plate);
+  const [plate, setPlate] = useState(() => (lastRaw ? splitDist(lastRaw).plate : Boolean(readSetup(exercise.name).plate)));
+  useEffect(() => { writeSetup(exercise.name, { variant: variation && !variation.perSet && variation.label !== 'Grip' ? variant : null, plate: plateOk ? plate : false }); }, [variant, plate]); // eslint-disable-line react-hooks/exhaustive-deps
   const logWithVariant = (p) => { onLogSet('distance' in p ? p : { ...p, distance: joinDist(variant, sideOk && eachSide, deficitOk && deficit, plateOk && plate) }); if (variation?.perSet) setVariant(null); };
   const lastV = (variant || (plateOk && plate)) && lastFor ? lastFor(variant, plateOk && plate) : null;
   const lastShown = lastV && lastV.matchedVariant ? lastV : last;
@@ -5374,14 +5410,12 @@ function SupersetMember({ exercise, style, bodyweight, loggedSets, last, lastFor
           </div>
         )}
         {useBodyweight && <BodyweightNudge bodyweight={bodyweight} />}
-        {(variation || plateOk) && (
-          <div className="mb-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
-            {variation && <VariationChips inline variation={variation} value={variant} onChange={setVariant} />}
-            {plateOk && <VariationChips inline variation={PLATE_OPTION} value={plate ? 'Plate-Loaded' : null} onChange={(v) => setPlate(v === 'Plate-Loaded')} />}
-          </div>
-        )}
-        {sideOk && <SideCheck checked={eachSide} onChange={(v) => { setEachSide(v); saveEach(exercise.name, v); }} />}
-        {deficitOk && <SideCheck label="Deficit" checked={deficit} onChange={setDeficit} />}
+        <SetupRow
+          variation={variation} variant={variant} onVariant={setVariant}
+          plateOk={plateOk} plate={plate} onPlate={setPlate}
+          sideOk={sideOk} eachSide={eachSide} onEach={(v) => { setEachSide(v); saveEach(exercise.name, v); }}
+          deficitOk={deficitOk} deficit={deficit} onDeficit={setDeficit}
+        />
         <WeightRepsInput
           key={plateOk && plate ? 'plate' : 'std'} plateTag={Boolean(plateOk && plate)}
           exercise={exercise}

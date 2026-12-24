@@ -1,3 +1,4 @@
+import { fetchAllSets } from '../../lib/pagedSets';
 import React, { useState, useEffect } from 'react';
 import { useArmed } from '../../lib/useArmed';
 import { ChevronDown, ChevronUp, Plus, Trash2, X } from '../../lib/icons';
@@ -532,7 +533,7 @@ export function ClientWorkouts({ clientId }) {
     (async () => {
       const [{ data: w }, { data: s }] = await Promise.all([
         supabase.from('workouts').select('*').eq('user_id', clientId).not('completed_at', 'is', null).order('started_at', { ascending: false }),
-        supabase.from('workout_sets').select('*').eq('user_id', clientId),
+        fetchAllSets(clientId),
       ]);
       setWorkouts(w || []);
       setSets(s || []);

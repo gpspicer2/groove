@@ -27,6 +27,7 @@ import { distinctDays } from '../../lib/days';
 import GoalCelebration from './GoalCelebration';
 import { useProgram } from '../program/useProgram';
 import { programPlans, normalizeMoves, hasChosenDays } from '../program/programs';
+import { fetchAllSets } from '../../lib/pagedSets';
 import { useRoutine, routinePlans } from '../routine/routine';
 import RoutineSheet from '../routine/RoutineSheet';
 import RoutineCard from '../routine/RoutineCard';
@@ -133,7 +134,7 @@ export default function BirdseyeTab({ userId, onOpenWorkout, onLogWorkout, onPla
       supabase.from('workouts').select('id, started_at, completed_at, muscle_groups, activities, movement_mode, location, external_id').eq('user_id', userId).is('deleted_at', null).order('started_at', { ascending: false }),
       supabase.from('baseline_responses').select('fitness_assessment, form_answers, submitted_at').eq('user_id', userId).maybeSingle(),
       supabase.from('profiles').select('age, resting_hr_bpm, max_hr_bpm, prescribed_hr_zone, resistance_goal, aerobic_goal, aerobic_goal_minutes, flexibility_goal, track_flexibility_goal, track_aerobic_goal, track_resistance_goal, bodyweight_lb').eq('id', userId).maybeSingle(),
-      supabase.from('workout_sets').select('workout_id, exercise_name, muscle_group, distance, movement_type, light_minutes, moderate_minutes, vigorous_minutes, duration_seconds').eq('user_id', userId),
+      fetchAllSets(userId, 'workout_id, exercise_name, muscle_group, distance, movement_type, light_minutes, moderate_minutes, vigorous_minutes, duration_seconds'),
     ]);
     // Plans load on their own so a hiccup there never blocks the rest of Birdseye.
     const planRes = await supabase.from('planned_workouts').select('*').eq('user_id', userId).gte('planned_for', dateInputValue(new Date(Date.now() - 14 * 864e5))).order('planned_for', { ascending: true });
