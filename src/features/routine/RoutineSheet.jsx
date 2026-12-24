@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import Portal from '../../Portal';
-import { Activity, Trees, PersonStanding, Sparkles } from '../../lib/icons';
+import { Activity, Trees, PersonStanding, Sparkles, Dumbbell } from '../../lib/icons';
 import { useSwipeDown, GRAB_BAR_CLASS } from '../../lib/swipeDown';
 import { DAY_NAMES } from '../program/programs';
 import { KINDS, KIND_LABEL, AEROBIC_CHOICES, FLEX_CHOICES, MINUTE_CHOICES, itemsOf, routineTotals, suggestRoutine } from './routine';
-import { INK, INK_2, INK_3, PAPER, PAPER_DIM, TEXT_SOFT, LIME, PLUM, BRICK } from '../../theme';
+import { INK, INK_2, INK_3, PAPER, PAPER_DIM, TEXT_SOFT, LIME, PLUM, BRICK, SKY } from '../../theme';
 
 const COLOR = { aerobic: PLUM, nature: LIME, flexibility: BRICK };
 const ICON = { aerobic: Activity, nature: Trees, flexibility: PersonStanding };
 const TEXT_ON = { aerobic: INK, nature: INK, flexibility: INK };
 
 // Map the week for aerobic, nature and flexibility, the way a program maps lifting days. weekdays: lifting days from the program.
-export default function RoutineSheet({ routine, goals, liftDays = [], weekStartDay = 'sunday', onSave, onClose }) {
+export default function RoutineSheet({ routine, goals, liftDays = [], lifting = [], weekStartDay = 'sunday', onChangeProgram, onSave, onClose }) {
   const sheet = useSwipeDown(onClose);
   const [items, setItems] = useState(routine?.items || []);
   const order = weekStartDay === 'monday' ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
@@ -26,6 +26,7 @@ export default function RoutineSheet({ routine, goals, liftDays = [], weekStartD
     setItems([...items, {
       id: `r${Date.now().toString(36)}${day}${kind[0]}`, kind, day,
       minutes: sibling?.minutes || fallback,
+      ...(sibling?.place ? { place: sibling.place } : {}),
       ...(kind === 'aerobic' ? { activity: sibling?.activity || 'Walking' } : kind === 'flexibility' ? { activity: sibling?.activity || 'Stretching' } : {}),
     }]);
   };
@@ -50,9 +51,29 @@ export default function RoutineSheet({ routine, goals, liftDays = [], weekStartD
           <div style={{ background: TEXT_SOFT, opacity: 0.45 }} className={GRAB_BAR_CLASS} />
           <div style={{ color: PAPER }} className="text-base font-medium">Weekly Routine</div>
           <div style={{ color: PAPER_DIM }} className="text-sm mt-0.5 mb-2">Tap the days. They show on your calendar every week.</div>
-          {liftDays.length > 0 && (
-            <div style={{ color: TEXT_SOFT }} className="text-[13px] mb-2">Lifting days from your program: {order.filter((d) => liftDays.includes(d)).map((d) => DAY_NAMES[d]).join(', ')}</div>
-          )}
+          {/* Resistance days come from the training program (change them there). */}
+          <div style={{ background: INK_3 }} className="rounded-lg px-3 py-3 mb-2.5 text-left">
+            <div className="flex items-center justify-between mb-2">
+              <span style={{ color: PAPER }} className="text-sm font-medium inline-flex items-center gap-1.5"><Dumbbell size={15} color={SKY} /> Resistance</span>
+              <span style={{ color: TEXT_SOFT }} className="text-[13px]">{liftDays.length ? `${liftDays.length} ${liftDays.length === 1 ? 'day' : 'days'} from your program` : 'No program yet'}</span>
+            </div>
+            <div className="flex gap-1">
+              {order.map((d) => {
+                const on = liftDays.includes(d);
+                return (
+                  <div key={d} style={{ background: on ? SKY : INK_2, color: on ? INK : TEXT_SOFT }} className="flex-1 h-10 rounded-md text-[13px] font-medium flex items-center justify-center">{DAY_NAMES[d]}</div>
+                );
+              })}
+            </div>
+            {lifting.length > 0 && (
+              <div style={{ color: PAPER_DIM }} className="text-[13px] mt-2">
+                {order.filter((d) => lifting.some((l) => l.day === d)).map((d) => `${DAY_NAMES[d]}: ${lifting.find((l) => l.day === d).name}`).join(' · ')}
+              </div>
+            )}
+            {onChangeProgram && (
+              <button onClick={() => { onClose(); onChangeProgram(); }} style={{ color: SKY }} className="text-sm underline mt-1.5">{liftDays.length ? 'Change Program Days' : 'Build a Training Program'}</button>
+            )}
+          </div>
           <button onClick={fill} style={{ background: INK_3, color: PAPER }} className="w-full rounded-md py-2.5 text-sm font-medium mb-3 inline-flex items-center justify-center gap-1.5">
             <Sparkles size={14} color={LIME} /> Fill In for Me
           </button>
@@ -87,7 +108,18 @@ export default function RoutineSheet({ routine, goals, liftDays = [], weekStartD
                         {(kind === 'aerobic' ? AEROBIC_CHOICES : FLEX_CHOICES).map((a) => <option key={a} value={a}>{a}</option>)}
                       </select>
                     )}
-                    <select value={mine[0].minutes} onChange={(e) => setAll(kind, { minutes: Number(e.target.value) })} style={field} className={`${kind === 'nature' ? 'flex-1' : 'w-28'} rounded-md px-2 py-2 text-sm`}>
+                    {kind !== 'nature' && (
+                      <div role="group" aria-label="Where" className="flex shrink-0 rounded-md overflow-hidden" style={{ background: INK_2 }}>
+                        {[['out', '🌳', 'Outdoors, counts toward Nature'], ['in', '🏠', 'Indoors']].map(([v, emoji, label]) => {
+                          const on = (mine[0].place === 'out') === (v === 'out');
+                          return (
+                            <button key={v} onClick={() => setAll(kind, { place: v === 'out' ? 'out' : undefined })} aria-label={label} aria-pressed={on}
+                              style={{ background: on ? LIME : 'transparent', opacity: on ? 1 : 0.55 }} className="w-9 text-base">{emoji}</button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <select value={mine[0].minutes} onChange={(e) => setAll(kind, { minutes: Number(e.target.value) })} style={field} className={`${kind === 'nature' ? 'flex-1' : 'w-[5.5rem]'} rounded-md px-1.5 py-2 text-sm`}>
                       {MINUTE_CHOICES.map((m) => <option key={m} value={m}>{m} min</option>)}
                     </select>
                   </div>

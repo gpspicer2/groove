@@ -616,6 +616,8 @@ export default function BirdseyeTab({ userId, onOpenWorkout, onLogWorkout, onPla
       {showRoutine && (
         <RoutineSheet
           routine={routine} liftDays={liftDays} weekStartDay={weekStartDay}
+          lifting={(programWeek?.sessions || []).filter((x) => x.kind !== 'aerobic').map((x) => ({ day: x.day, name: x.name }))}
+          onChangeProgram={() => { setProgramSheetStep(program && hasChosenDays(program) ? 'weekdays' : null); setShowProgramSheet(true); }}
           goals={{ aerobic: aerobicGoalMinutes, nature: natureGoal, flexibility: flexibilityGoal, trackAerobic: trackAerobicGoal, trackNature, trackFlexibility: trackFlexibilityGoal }}
           onSave={saveRoutine} onClose={() => setShowRoutine(false)}
         />
