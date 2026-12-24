@@ -30,17 +30,17 @@ export default function GregBio({ onClose }) {
           </div>
           <div style={{ color: PAPER_DIM }} className="text-sm space-y-1.5 text-center">
             <p>
-              Greg is an Assistant Professor of Exercise Science at Lasell University and a Senior Exercise Physiologist at Brigham and Women's Hospital. At Saint Anselm College, Greg studied evolutionary biology and animal behavior until a research mentor introduced exercise physiology. Greg went on to earn a master's and Ph.D. in it, studying how physical activity affects nearly every organ in the body. After years of working with patients, athletes, and students, and training in exercise psychology and behavior change, one thing keeps coming up:
+              Greg is an Assistant Professor of Exercise Science at Lasell University and a Senior Exercise Physiologist at Brigham and Women's Hospital. At Saint Anselm College, Greg studied evolutionary biology and animal behavior until a mentor introduced exercise physiology. Greg went on to earn a master's and Ph.D. in it, studying how activity affects nearly every organ. After years with patients, athletes and students, and training in exercise psychology and behavior change, one thing keeps coming up:
               <b style={{ color: PAPER }} className="block text-[15px]">most people don't like exercise.</b>
             </p>
             <p>
-              Exercise is planned, structured, repetitive movement performed to improve or maintain fitness. That's a lot of rules for something that's supposed to be good for you.
+              Exercise is planned, structured, repetitive movement done to improve or maintain fitness. That's a lot of rules for something meant to be good for you.
             </p>
             <p>That's why Greg advocates for <b style={{ color: PAPER }}>movement</b>.</p>
             <p>
               <em>Movement</em> is anything that gets you going: a walk, gardening, playing with your kids, a bike ride. It all counts.
             </p>
-            <p>Greg's job is to help you find movement you'll actually keep doing, learn how your body benefits from it, and start right where you are.</p>
+            <p>Greg helps you find movement you'll keep doing, understand how your body benefits, and start right where you are.</p>
             <p style={{ color: PAPER }} className="font-medium">Together, you and Greg will find your groove.</p>
             <p style={{ color: TEXT_SOFT }}>Questions? Message Greg anytime from Account.</p>
           </div>
