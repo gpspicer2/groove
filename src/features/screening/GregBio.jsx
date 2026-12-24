@@ -34,9 +34,12 @@ export default function GregBio({ onClose }) {
               <b style={{ color: PAPER }} className="block text-[15px]">most people don't like exercise.</b>
             </p>
             <p>
-              Exercise is planned, structured, repetitive movement performed to improve or maintain fitness. That's a lot of rules for something that's supposed to be good for you. <em>Movement</em> is anything that gets you going: a walk, gardening, playing with your kids, a bike ride. It all counts.
+              Exercise is planned, structured, repetitive movement performed to improve or maintain fitness. That's a lot of rules for something that's supposed to be good for you.
             </p>
             <p>That's why Greg advocates for <b style={{ color: PAPER }}>movement</b>.</p>
+            <p>
+              <em>Movement</em> is anything that gets you going: a walk, gardening, playing with your kids, a bike ride. It all counts.
+            </p>
             <p>Greg's job is to help you find movement you'll actually keep doing, learn how your body benefits from it, and start right where you are.</p>
             <p style={{ color: PAPER }} className="font-medium">Together, you and Greg will find your groove.</p>
             <p style={{ color: TEXT_SOFT }}>Questions? Message Greg anytime from Account.</p>
