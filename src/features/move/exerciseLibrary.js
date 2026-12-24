@@ -111,7 +111,6 @@ export const EXERCISE_LIBRARY = {
     { name: 'Push-Ups', sets: 3, reps: '10-15', equipment: 'bodyweight' },
     { name: 'Machine Chest Press', sets: 3, reps: '10-12', equipment: 'machine' },
     { name: 'Pause Bench Press', sets: 3, reps: '4-6', equipment: 'barbell' }, // a 1-2 second stop on the chest: builds strength off the chest
-    { name: 'Plate-Loaded Chest Press', sets: 3, reps: '8-12', equipment: 'machine' },
     { name: 'Pec Deck Fly', sets: 3, reps: '10-15', equipment: 'machine' },
     { name: 'Cable Fly', sets: 3, reps: '10-15', equipment: 'cable' },
     { name: 'Smith Machine Bench Press', sets: 3, reps: '8-12', equipment: 'smith' },
@@ -138,7 +137,6 @@ export const EXERCISE_LIBRARY = {
     { name: 'Hang Power Clean', sets: 4, reps: '3-5', equipment: 'barbell', advanced: true },
     { name: 'Power Snatch', sets: 4, reps: '2-4', equipment: 'barbell', advanced: true },
     { name: 'T-Bar Row', sets: 3, reps: '8-12', equipment: 'machine' },
-    { name: 'Plate-Loaded Row', sets: 3, reps: '8-12', equipment: 'machine' },
     { name: 'Assisted Pull-Up Machine', sets: 3, reps: '8-12', equipment: 'machine' },
   ],
   Legs: [
@@ -1048,4 +1046,17 @@ export function generateFoamRollsForGroups(groups, used = new Set()) {
     .filter((r) => !used.has(r.name))
     .slice(0, 9)
     .map((r) => { used.add(r.name); return { ...r, type: 'flexibility', supersetId: null }; });
+}
+
+// Old "Plate-Loaded X" lifts are now the same lift with a Plate-Loaded checkbox, so past sets are read under the base name
+// (and tagged) and history carries over. Returns { name, plate: true } or null.
+const PLATE_BASE = { 'Plate-Loaded Chest Press': 'Machine Chest Press', 'Plate-Loaded Row': 'Seated Cable Row' };
+export function plateAlias(name) {
+  const n = String(name || '');
+  if (PLATE_BASE[n]) return { name: PLATE_BASE[n], plate: true };
+  const m = n.match(/^Plate-Loaded (.+)$/);
+  if (!m) return null;
+  const guess = `Machine ${m[1]}`;
+  const exists = Object.values(EXERCISE_LIBRARY).some((list) => list.some((e) => e.name === guess));
+  return exists ? { name: guess, plate: true } : null;
 }

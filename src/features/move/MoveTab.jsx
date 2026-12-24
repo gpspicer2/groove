@@ -18,7 +18,7 @@ import { logMeasurement } from '../../lib/measurements';
 import Trends from '../birdseye/Trends';
 import { getAutoStartRestTimer } from '../../restPreference';
 import { INK, INK_2, INK_3, PAPER, PAPER_DIM, TEXT_SOFT, SKY, LIME, BRICK, AMBER, VIOLET, MOSS, ON_AMBER, PLUM } from '../../theme';
-import { workoutTitle, shortWorkoutTitle, plural, modeLabel, MODE_EMOJI, STYLE_EMOJI, MUSCLE_GROUPS, EXERCISE_LIBRARY, FLEXIBILITY_LIBRARY, FLEXIBILITY_ACTIVITIES, MOVEMENT_MODES, AEROBIC_ACTIVITIES_QUICK, LIFESTYLE_ACTIVITIES, TRAINING_STYLES, STYLE_CONFIG, LOCATION_EQUIPMENT, WORKOUT_LOCATIONS, locationEmojis, filterByLocation, generateWorkout, holdReps, repsFor, isCompound, LEGS_BUNDLE, ARMS_BUNDLE, generateFlexibilityPlan, generateFoamRollPlan, generateFoamRollsForGroups, findKnownMove, similarMoves, variationFor, beginnerAvoid, STARTER_SESSION, generateCooldown, BALANCE_ACTIVITIES, generateDynamicWarmup, suggestNextWeight, BODY_AREAS, avoidForAreas, areaLabel, liftFamily, DYNAMIC_WARMUP_LIBRARY, DRILL_INFO } from './exerciseLibrary';
+import { workoutTitle, shortWorkoutTitle, plural, modeLabel, MODE_EMOJI, STYLE_EMOJI, MUSCLE_GROUPS, EXERCISE_LIBRARY, FLEXIBILITY_LIBRARY, FLEXIBILITY_ACTIVITIES, MOVEMENT_MODES, AEROBIC_ACTIVITIES_QUICK, LIFESTYLE_ACTIVITIES, TRAINING_STYLES, STYLE_CONFIG, LOCATION_EQUIPMENT, WORKOUT_LOCATIONS, locationEmojis, filterByLocation, generateWorkout, holdReps, repsFor, isCompound, LEGS_BUNDLE, ARMS_BUNDLE, generateFlexibilityPlan, generateFoamRollPlan, generateFoamRollsForGroups, findKnownMove, similarMoves, variationFor, beginnerAvoid, STARTER_SESSION, generateCooldown, BALANCE_ACTIVITIES, generateDynamicWarmup, suggestNextWeight, BODY_AREAS, avoidForAreas, areaLabel, liftFamily, DYNAMIC_WARMUP_LIBRARY, DRILL_INFO, plateAlias } from './exerciseLibrary';
 import CheckInSheet from './CheckInSheet';
 import ReadinessSheet from './ReadinessSheet';
 import PasteWorkoutSheet from './PasteWorkoutSheet';
@@ -119,7 +119,10 @@ const FLEX_NAME_RE = /stretch|yoga|pilates|foam roll|mobility|tai chi|balance tr
 // Same, minus yoga: yoga logged from an aerobic list keeps counting as aerobic too.
 const FLEX_ONLY_RE = /stretch|pilates|foam roll|mobility|tai chi|balance training/i;
 
-function mapSet(row) {
+function mapSet(row0) {
+  // Old "Plate-Loaded X" sets are read as X with the Plate-Loaded tag, so history carries over.
+  const alias = plateAlias(row0.exercise_name);
+  const row = alias ? { ...row0, exercise_name: alias.name, distance: [row0.distance, 'Plate-Loaded'].filter(Boolean).join(' · ') } : row0;
   return {
     id: row.id,
     workoutId: row.workout_id,
@@ -773,10 +776,10 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
   // for how much time has passed.
   // The last time this exercise was done (before this workout). With a variation (grip, bar...) it prefers the
   // last set done that same way; `matchedVariant` says whether it found one (otherwise it is the overall last).
-  function lastPerformance(exerciseName, variant = null) {
+  function lastPerformance(exerciseName, variant = null, plate = false) {
     const all = sets
       .filter((s) => s.exerciseName === exerciseName && s.workoutId !== activeWorkoutId && s.movementType === 'resistance' && !s.isWarmup);
-    const same = variant ? all.filter((s) => splitDist(s.distance).variant === variant) : [];
+    const same = variant || plate ? all.filter((s) => (!variant || splitDist(s.distance).variant === variant) && splitDist(s.distance).plate === Boolean(plate)) : [];
     const matches = (same.length ? same : all)
       .map((s) => {
         const w = workouts.find((wk) => wk.id === s.workoutId);
@@ -786,7 +789,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
       .sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt));
     const last = matches[0];
     if (!last) return null;
-    return { ...last, daysSince: daysBetween(new Date(), new Date(last.startedAt)), matchedVariant: Boolean(variant && same.length) };
+    return { ...last, daysSince: daysBetween(new Date(), new Date(last.startedAt)), matchedVariant: Boolean((variant || plate) && same.length) };
   }
 
   function toggleGroup(group) {
@@ -3152,7 +3155,7 @@ function ActiveWorkout({
                   bodyweight={bodyweight}
                   loggedSets={loggedSets}
                   last={lastPerformance(ex.name)}
-                  lastFor={(v) => lastPerformance(ex.name, v)}
+                  lastFor={(v, p) => lastPerformance(ex.name, v, p)}
                   onLogSet={(payload) => handleResistanceLog({ ...payload, exerciseName: ex.name, muscleGroup: ex.muscleGroup }, gi)}
                   onDeleteSet={onDeleteSet}
                   onUpdateSet={onUpdateSet}
@@ -3854,13 +3857,13 @@ function equipmentOf(e) {
 // Same movement with different equipment. Each kind of lift lists the setups that make sense for it; a setup that exists in the
 // library uses that lift, otherwise the name is built by swapping the equipment word (Cable Fly -> Plate-Loaded Fly).
 const FAMILY_EQUIP = {
-  bench: ['Barbell', 'Dumbbell', 'Machine', 'Plate-Loaded', 'Smith Machine', 'Cable'],
-  'incline-press': ['Barbell', 'Dumbbell', 'Machine', 'Plate-Loaded', 'Smith Machine', 'Cable'],
-  'vertical-press': ['Barbell', 'Dumbbell', 'Machine', 'Plate-Loaded', 'Smith Machine', 'Cable'],
-  fly: ['Dumbbell', 'Cable', 'Machine', 'Plate-Loaded'],
-  row: ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Plate-Loaded', 'Smith Machine'],
-  pulldown: ['Cable', 'Machine', 'Plate-Loaded'],
-  squat: ['Barbell', 'Dumbbell', 'Smith Machine', 'Machine', 'Plate-Loaded'],
+  bench: ['Barbell', 'Dumbbell', 'Machine', 'Smith Machine', 'Cable'],
+  'incline-press': ['Barbell', 'Dumbbell', 'Machine', 'Smith Machine', 'Cable'],
+  'vertical-press': ['Barbell', 'Dumbbell', 'Machine', 'Smith Machine', 'Cable'],
+  fly: ['Dumbbell', 'Cable', 'Machine'],
+  row: ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Smith Machine'],
+  pulldown: ['Cable', 'Machine'],
+  squat: ['Barbell', 'Dumbbell', 'Smith Machine', 'Machine'],
   lunge: ['Dumbbell', 'Barbell', 'Smith Machine'],
   curl: ['Barbell', 'Dumbbell', 'Cable', 'Machine'],
   tricep: ['Cable', 'Dumbbell', 'Machine'],
@@ -4497,7 +4500,7 @@ function isBodyweightEligible(name) {
 // cluttering every card — callers that don't need that (SupersetCard)
 // just own the same two bits of state locally and pass them through.
 const AUTO_WARMUP = false;
-function WeightRepsInput({ exercise, style, bodyweight, last, onLog, nextSetNumber, onFinish, byTime, useBodyweight, loggedSets, variantKey = null, variantHasHistory = false }) {
+function WeightRepsInput({ exercise, style, bodyweight, last, onLog, nextSetNumber, onFinish, byTime, useBodyweight, loggedSets, variantKey = null, variantHasHistory = false, plateTag = false }) {
   // Reopening the app mid-workout remounts this component, wiping the
   // weight/reps the user had typed in for the next set — but any set
   // already logged THIS workout survived (it's persisted), so prefer
@@ -4567,9 +4570,9 @@ function WeightRepsInput({ exercise, style, bodyweight, last, onLog, nextSetNumb
   const startWeight = warmNow ? warmW : warmDone ? workingW : startWeightBase;
   // Plate-loaded machines are usually loaded by the plates on each side, so those lifts can be typed per side
   // (stored as the total of both sides, so lb lifted and kcal stay right). On by default for them, remembered per exercise.
-  const plateName = pickedSmith || /plate.?loaded|smith|hack squat|leg press|t-?bar|^hip thrust$/i.test(exercise.name || '');
+  const plateName = plateTag || pickedSmith || /plate.?loaded|smith|hack squat|leg press|t-?bar|^hip thrust$/i.test(exercise.name || '');
   const perSideEligible = !useBodyweight && (plateName || isBarbell); // barbells too: plates per side + the bar
-  const perSideKey = `groove:perSide:${(exercise.name || '').toLowerCase()}`;
+  const perSideKey = `groove:perSide:${(exercise.name || '').toLowerCase()}${plateTag ? ':plate' : ''}`;
   // A T-bar row has all its plates on one bar, so it starts on the total weight, not per side.
   const perSideDefault = plateName && !/t-?bar/i.test(exercise.name || '');
   const [perSideOn, setPerSideOn] = useState(() => {
@@ -5043,12 +5046,14 @@ function BodyweightNudge({ bodyweight }) {
 // grip / handle choice ("Neutral Grip · One Side"), so no database change is needed. These keep the two apart.
 const SIDE_TAG = 'One Side';
 const DEFICIT_TAG = 'Deficit';
+const PLATE_TAG = 'Plate-Loaded';
+const PLATE_OPTION = { label: 'Equipment', options: ['Plate-Loaded'], empty: 'Weight Stack' };
 function splitDist(d) {
   const parts = String(d || '').split(' · ').filter(Boolean);
-  return { variant: parts.filter((x) => x !== SIDE_TAG && x !== DEFICIT_TAG).join(' · ') || null, each: parts.includes(SIDE_TAG), deficit: parts.includes(DEFICIT_TAG) };
+  return { variant: parts.filter((x) => x !== SIDE_TAG && x !== DEFICIT_TAG && x !== PLATE_TAG).join(' · ') || null, each: parts.includes(SIDE_TAG), deficit: parts.includes(DEFICIT_TAG), plate: parts.includes(PLATE_TAG) };
 }
-function joinDist(variant, each, deficit) {
-  const out = [variant, each ? SIDE_TAG : null, deficit ? DEFICIT_TAG : null].filter(Boolean).join(' · ');
+function joinDist(variant, each, deficit, plate) {
+  const out = [variant, each ? SIDE_TAG : null, deficit ? DEFICIT_TAG : null, plate ? PLATE_TAG : null].filter(Boolean).join(' · ');
   return out || null;
 }
 // "One Side at a Time" only where alternating or single-arm / single-leg work makes sense with dumbbells (or kettlebells):
@@ -5063,6 +5068,14 @@ function isSideEligible(exercise, variant) {
   // Overhead extensions and skull crushers are only one-sided with a dumbbell.
   if (/Tricep Extension|Skull Crusher/i.test(name)) return variant ? /^Dumbbells?$/i.test(variant) : exercise?.equipment === 'dumbbell' || /Dumbbell/i.test(name);
   return /Press|Row|Raise|Curl|Kickback|Lunge|Step-Up|Rear Delt Fly|Extension/i.test(name);
+}
+// Plate-Loaded is an option on the press, row and pulldown machines and cables (the same lift, loaded with plates instead of a stack),
+// so its history stays with the lift. It turns on the plate buttons and keeps its own Last / Try.
+function isPlateOptionEligible(exercise) {
+  const n = exercise?.name || '';
+  if (!/machine|cable/i.test(exercise?.equipment || '') && !/machine|cable/i.test(n)) return false;
+  if (/plate|smith|t-?bar|hack|leg press|barbell|dumbbell|kettlebell|pendlay/i.test(n)) return false;
+  return /(Chest|Shoulder|Incline|Decline) Press|Pulldown|Row|Pullover|Pec Deck/i.test(n);
 }
 // Deficit (standing on a plate or platform) suits the conventional, sumo and trap bar deadlifts (not Romanian or single-leg ones) and lunges / split squats.
 function isDeficitEligible(exercise) {
@@ -5103,9 +5116,11 @@ function ExerciseCard({
   const sideOk = isSideEligible(exercise, variant);
   const deficitOk = isDeficitEligible(exercise);
   const [deficit, setDeficit] = useState(() => splitDist(lastRaw).deficit);
-  const logWithVariant = (p) => { onLogSet('distance' in p ? p : { ...p, distance: joinDist(variant, sideOk && eachSide, deficitOk && deficit) }); if (variation?.perSet) setVariant(null); };
+  const plateOk = isPlateOptionEligible(exercise);
+  const [plate, setPlate] = useState(() => splitDist(lastRaw).plate);
+  const logWithVariant = (p) => { onLogSet('distance' in p ? p : { ...p, distance: joinDist(variant, sideOk && eachSide, deficitOk && deficit, plateOk && plate) }); if (variation?.perSet) setVariant(null); };
   // Last / Try follow the chosen variation once there is history for it.
-  const lastV = variant && lastFor ? lastFor(variant) : null;
+  const lastV = (variant || (plateOk && plate)) && lastFor ? lastFor(variant, plateOk && plate) : null;
   const lastShown = lastV && lastV.matchedVariant ? lastV : last;
   const [editingBurst, setEditingBurst] = useState(null);
   const [useBodyweight, setUseBodyweight] = useState(isBodyweightEligible(exercise?.name) && bodyweight != null);
@@ -5233,10 +5248,16 @@ function ExerciseCard({
         )}
 
         {useBodyweight && <BodyweightNudge bodyweight={bodyweight} />}
-        {variation && <VariationChips variation={variation} value={variant} onChange={setVariant} />}
+        {(variation || plateOk) && (
+          <div className="mb-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+            {variation && <VariationChips inline variation={variation} value={variant} onChange={setVariant} />}
+            {plateOk && <VariationChips inline variation={PLATE_OPTION} value={plate ? 'Plate-Loaded' : null} onChange={(v) => setPlate(v === 'Plate-Loaded')} />}
+          </div>
+        )}
         {sideOk && <SideCheck checked={eachSide} onChange={(v) => { setEachSide(v); saveEach(exercise.name, v); }} />}
         {deficitOk && <SideCheck label="Deficit" checked={deficit} onChange={setDeficit} />}
         <WeightRepsInput
+          key={plateOk && plate ? 'plate' : 'std'} plateTag={Boolean(plateOk && plate)}
           exercise={exercise} style={style} bodyweight={bodyweight} last={lastShown} variantKey={variant} variantHasHistory={Boolean(lastV && lastV.matchedVariant)}
           onLog={logWithVariant} nextSetNumber={nextSetNumber} onFinish={loggedSets.length > 0 ? () => { onDone && onDone(); onCollapse(); } : null}
           byTime={byTime} useBodyweight={useBodyweight} loggedSets={loggedSets}
@@ -5258,19 +5279,19 @@ function ExerciseCard({
 }
 
 // Grip / handle / bar choice for an exercise (tap again to clear).
-function VariationChips({ variation, value, onChange }) {
+function VariationChips({ variation, value, onChange, inline = false }) {
   // A compact drop-down (the phone's own picker) instead of a row of chips: label on the left, the choice on the right.
   return (
-    <div className="mb-2 flex items-center justify-center gap-2">
+    <div className={`${inline ? '' : 'mb-2 '}flex items-center justify-center gap-2`}>
       <span style={{ color: TEXT_SOFT }} className="text-[13px]">{variation.label}{variation.perSet ? ' This Set' : ''}</span>
       <select
         value={value || ''}
         onChange={(e) => onChange(e.target.value || null)}
         aria-label={variation.label}
         style={{ background: value ? SKY : INK_3, color: value ? INK : PAPER_DIM }}
-        className="rounded-full pl-3 pr-2 py-1 text-sm outline-none max-w-[60%]"
+        className={`rounded-full pl-3 pr-2 py-1 text-sm outline-none ${inline ? "max-w-[11rem]" : "max-w-[60%]"}`}
       >
-        <option value="">Choose</option>
+        <option value="">{variation.empty || 'Choose'}</option>
         {variation.options.map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
     </div>
@@ -5301,8 +5322,10 @@ function SupersetMember({ exercise, style, bodyweight, loggedSets, last, lastFor
   const sideOk = isSideEligible(exercise, variant);
   const deficitOk = isDeficitEligible(exercise);
   const [deficit, setDeficit] = useState(() => splitDist(lastRaw).deficit);
-  const logWithVariant = (p) => { onLogSet('distance' in p ? p : { ...p, distance: joinDist(variant, sideOk && eachSide, deficitOk && deficit) }); if (variation?.perSet) setVariant(null); };
-  const lastV = variant && lastFor ? lastFor(variant) : null;
+  const plateOk = isPlateOptionEligible(exercise);
+  const [plate, setPlate] = useState(() => splitDist(lastRaw).plate);
+  const logWithVariant = (p) => { onLogSet('distance' in p ? p : { ...p, distance: joinDist(variant, sideOk && eachSide, deficitOk && deficit, plateOk && plate) }); if (variation?.perSet) setVariant(null); };
+  const lastV = (variant || (plateOk && plate)) && lastFor ? lastFor(variant, plateOk && plate) : null;
   const lastShown = lastV && lastV.matchedVariant ? lastV : last;
   const [useBodyweight, setUseBodyweight] = useState(isBodyweightEligible(exercise?.name) && bodyweight != null);
   const [byTime, setByTime] = useState(isHoldExercise(exercise));
@@ -5351,10 +5374,16 @@ function SupersetMember({ exercise, style, bodyweight, loggedSets, last, lastFor
           </div>
         )}
         {useBodyweight && <BodyweightNudge bodyweight={bodyweight} />}
-        {variation && <VariationChips variation={variation} value={variant} onChange={setVariant} />}
+        {(variation || plateOk) && (
+          <div className="mb-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+            {variation && <VariationChips inline variation={variation} value={variant} onChange={setVariant} />}
+            {plateOk && <VariationChips inline variation={PLATE_OPTION} value={plate ? 'Plate-Loaded' : null} onChange={(v) => setPlate(v === 'Plate-Loaded')} />}
+          </div>
+        )}
         {sideOk && <SideCheck checked={eachSide} onChange={(v) => { setEachSide(v); saveEach(exercise.name, v); }} />}
         {deficitOk && <SideCheck label="Deficit" checked={deficit} onChange={setDeficit} />}
         <WeightRepsInput
+          key={plateOk && plate ? 'plate' : 'std'} plateTag={Boolean(plateOk && plate)}
           exercise={exercise}
           style={style}
           bodyweight={bodyweight}
@@ -5479,7 +5508,7 @@ function SupersetCard({ index, members, style, bodyweight, sets, lastPerformance
               bodyweight={bodyweight}
               loggedSets={loggedSets}
               last={lastPerformance(ex.name)}
-              lastFor={(v) => lastPerformance(ex.name, v)}
+              lastFor={(v, p) => lastPerformance(ex.name, v, p)}
               onLogSet={(payload) => onLogSet({ ...payload, exerciseName: ex.name, muscleGroup: ex.muscleGroup })}
               onDeleteSet={onDeleteSet}
               onOpenSwap={() => onOpenSwap(ex.index)}
@@ -5851,7 +5880,9 @@ function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, on
   const [incline, setIncline] = useState('');
   const showSpeed = movementType !== 'flexibility' && /treadmill|run|jog|walk|hik|cycl|bik|elliptical|stair|row|ski|swim/i.test(exercise.name);
   const showIncline = movementType !== 'flexibility' && /treadmill|walk|run|jog|hik/i.test(exercise.name);
-  const detailText = () => [distance.trim(), showSpeed && speed.trim() ? `${speed.trim()} mph` : '', showIncline && incline.trim() ? `${incline.trim()}% incline` : ''].filter(Boolean).join(' · ');
+  const isJump = movementType !== 'flexibility' && /jump rope/i.test(exercise.name);
+  const [jumps, setJumps] = useState('');
+  const detailText = () => [isJump && jumps.trim() ? `${jumps.trim()} jumps` : distance.trim(), showSpeed && speed.trim() ? `${speed.trim()} mph` : '', showIncline && incline.trim() ? `${incline.trim()}% incline` : ''].filter(Boolean).join(' · ');
   // Stretching and the like is just "how long": no intensity split. (Yoga keeps it, since yoga also counts toward aerobic.)
   const simpleFlex = movementType === 'flexibility' && !/yoga/i.test(exercise.name);
   const [flexMinutes, setFlexMinutes] = useState('');
@@ -5926,6 +5957,7 @@ function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, on
     setModerate('');
     setVigorous('');
     setDistance('');
+    setJumps('');
     setFlexMinutes('');
   }
 
@@ -6020,7 +6052,19 @@ function AerobicCard({ index, exercise, movementType = 'aerobic', loggedSets, on
         </div>
       )}
       <div className="flex gap-2">
-        {movementType !== 'flexibility' && !(showSpeed || showIncline) && (
+        {isJump && (
+          <input
+            type="text"
+            inputMode="numeric"
+            value={jumps}
+            onChange={(e) => setJumps(e.target.value.replace(/[^\d]/g, ''))}
+            placeholder="Jumps"
+            aria-label="Number of jumps"
+            style={{ background: INK_3, color: PAPER }}
+            className="flex-1 min-w-0 rounded-md px-2 py-2 text-sm outline-none text-center"
+          />
+        )}
+        {movementType !== 'flexibility' && !isJump && !(showSpeed || showIncline) && (
           <input
             type="text"
             value={distance}

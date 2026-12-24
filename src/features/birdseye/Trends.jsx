@@ -1,3 +1,4 @@
+import { plateAlias } from '../move/exerciseLibrary';
 import React, { useState, useEffect, useMemo } from 'react';
 import { ChevronDown, ChevronUp } from '../../lib/icons';
 import { supabase } from '../../lib/supabaseClient';
@@ -159,7 +160,7 @@ export default function Trends({ userId, profile, active, weekStartDay = 'sunday
           .select('workout_id, set_number, exercise_name, muscle_group, weight, reps, movement_type, distance, light_minutes, moderate_minutes, vigorous_minutes')
           .eq('user_id', userId).order('created_at', { ascending: true }).range(from, from + PAGE - 1);
         if (sRes.error) { if (!cancelled) setError("Couldn't load your trends."); return; }
-        (sRes.data || []).forEach((s) => { if (ids.has(s.workout_id) && s.set_number !== 0) sets.push(s); });
+        (sRes.data || []).forEach((s) => { if (ids.has(s.workout_id) && s.set_number !== 0) { const al = plateAlias(s.exercise_name); sets.push(al ? { ...s, exercise_name: al.name } : s); } });
         if ((sRes.data || []).length < PAGE) break;
       }
       const mRes = await supabase.from('fitness_measurements').select('kind, value, measured_at').eq('user_id', userId).eq('kind', 'bodyweight').order('measured_at', { ascending: true });

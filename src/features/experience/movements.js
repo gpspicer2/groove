@@ -15,7 +15,6 @@ export const EXPERIENCE_GROUPS = [
     ],
     more: [
       { id: 'machine_chest', label: 'Machine Chest Press', info: 'Sit in a machine and push the handles away from your chest. A steady, beginner-friendly press.', names: ['Machine Chest Press'] },
-      { id: 'plate_chest', label: 'Plate-Loaded Chest Press', info: 'Press the handles of a plate-loaded (Hammer Strength style) machine away from your chest. Each side moves on its own.', names: ['Plate-Loaded Chest Press'] },
       { id: 'pec_deck', label: 'Pec Deck Fly', info: 'Sit at a machine and bring two arms together in front of your chest. Isolates your chest.', names: ['Pec Deck Fly'] },
       { id: 'cable_fly', label: 'Cable Fly', info: 'Stand between two cables and bring the handles together in front of your chest in a wide arc.', names: ['Cable Fly'] },
       { id: 'smith_bench', label: 'Smith Machine Bench Press', info: 'A bench press with the bar fixed on vertical rails, so it only moves up and down.', names: ['Smith Machine Bench Press'] },
@@ -34,7 +33,6 @@ export const EXPERIENCE_GROUPS = [
       { id: 'pendlay', label: 'Pendlay Row', info: 'A strict row where the barbell starts on the floor every rep and you pull it to your chest.', names: ['Pendlay Row'] },
       { id: 'cs_row', label: 'Chest-Supported Row', info: 'Lie face down on an incline bench and row two dumbbells. Takes the strain off your lower back.', names: ['Chest-Supported Dumbbell Row'] },
       { id: 't_bar', label: 'T-Bar Row', info: 'Straddle a bar anchored at one end and row the handle up to your torso. Often plate-loaded.', names: ['T-Bar Row'] },
-      { id: 'plate_row', label: 'Plate-Loaded Row', info: 'Row the handles of a plate-loaded machine toward your torso with your chest on a pad.', names: ['Plate-Loaded Row'] },
       { id: 'assisted_pullup', label: 'Assisted Pull-Up Machine', info: 'A pull-up with a weight stack that helps push you up. More weight means more help.', names: ['Assisted Pull-Up Machine'] },
       { id: 'inverted_row', label: 'Inverted Row', info: 'Hang under a sturdy bar or table and pull your chest up to it. A bodyweight row.', names: ['Inverted Row'] },
       { id: 'straight_arm', label: 'Straight-Arm Pulldown', info: 'Stand at a cable and sweep a bar from overhead down to your thighs with straight arms. Isolates your lats.', names: ['Straight-Arm Pulldown'] },
@@ -132,7 +130,7 @@ const ALL_ITEMS = EXPERIENCE_GROUPS.flatMap((g) => [...g.items, ...g.more]);
 // suggested workouts and programs (swaps and hand-picked exercises still list everything). Anything never answered counts as
 // available, except the Smith machine (not every gym has one). Stored as gym: { has: { id: true|false } } in movement_experience.
 const LIB = Object.values(EXERCISE_LIBRARY).flat();
-const PLATE_NAMES = ['Plate-Loaded Chest Press', 'Plate-Loaded Row', 'T-Bar Row', 'Hip Thrust'];
+const PLATE_NAMES = ['T-Bar Row', 'Hip Thrust'];
 const SPECIAL = { legpress: ['Leg Press'], hack: ['Hack Squat'], plate: PLATE_NAMES, pullup: ['Pull-Ups', 'Chin-Up (underhand)', 'Hanging Leg Raise'] };
 export const EQUIPMENT_ITEMS = [
   { id: 'dumbbell', label: 'Dumbbells', lifts: () => LIB.filter((e) => e.equipment === 'dumbbell').map((e) => e.name) },
