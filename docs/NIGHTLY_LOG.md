@@ -1,5 +1,22 @@
 # Nightly Log
 
+## 2026-12-24
+
+**Fixed**
+- Nothing broken tonight.
+
+**Design tweaks**
+- None (the day's requests already reshaped the Setup chip, routine sheet and typing boxes).
+
+**Found but left for Greg**
+- Lift Goals and Weekly Routine only live on each phone until this SQL is run once (Supabase > SQL Editor > New query > paste > Run):
+  `alter table public.profiles add column if not exists lift_goals jsonb;`
+  `alter table public.profiles add column if not exists routine jsonb;`
+- Not tried on a real phone yet: lift goals, routine (This Week Only, outdoor switch), Setup chip, Plate-Loaded drop-down, 1,000-row fix for walks.
+
+**Checked all good**
+- Lint clean, build passes, 6,000 generated workouts (no empties, repeats or single-leg twins), undulating weeks, member and coach screens in light and dark with no errors, lift-goal flow, 8 API functions.
+
 ## 2026-12-21
 
 **Fixed:** nothing needed fixing tonight.
