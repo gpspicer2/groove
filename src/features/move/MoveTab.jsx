@@ -1616,6 +1616,14 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
     setWorkouts((prev) => prev.map((w) => (w.id === activeWorkoutId ? mapWorkout(data) : w)));
   }
 
+  // Same fix for a finished workout, from History > Edit this workout.
+  async function changeHistoryLocation(id, loc) {
+    const { data, error } = await supabase.from('workouts').update({ location: loc }).eq('id', id).select().single();
+    if (error) { setLoadError(error.message); return; }
+    setWorkouts((prev) => prev.map((w) => (w.id === id ? mapWorkout(data) : w)));
+    window.dispatchEvent(new Event('groove:workoutsChanged')); // nature minutes follow the place
+  }
+
   async function discardWorkout(skipConfirm = false) {
     if (skipConfirm !== true && !window.confirm('Cancel this workout? Anything you logged in it will be cleared.')) return;
     const { error } = await supabase.from('workouts').delete().eq('id', activeWorkoutId);
@@ -1927,6 +1935,18 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
                           </div>
                         );
                       })}
+                      {editing && (
+                        <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                          <span style={{ color: TEXT_SOFT }} className="text-[13px]">Where</span>
+                          {WORKOUT_LOCATIONS.map((loc) => (
+                            <button
+                              key={loc} onClick={() => changeHistoryLocation(w.id, loc)} aria-pressed={w.location === loc}
+                              style={{ background: w.location === loc ? SKY : INK_3, color: w.location === loc ? INK : PAPER_DIM }}
+                              className="rounded-full px-3 py-1 text-[13px] font-medium"
+                            >{loc}</button>
+                          ))}
+                        </div>
+                      )}
                       {editing && (
                         addingExerciseToId === w.id ? (
                           <AddExerciseToHistoryForm
