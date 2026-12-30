@@ -469,6 +469,18 @@ function blendSessions(program, week) {
   return out;
 }
 
+// "I'm feeling good, skip the deload": the same session with a normal build week's prescription (two weeks back), keeping its id.
+export function skipDeloadSession(program, sess) {
+  try {
+    const m = /^w(\d+)-(.+)$/.exec(sess.id || '');
+    if (!m || sess.phase !== 'Deload' || sess.kind !== 'resistance') return sess;
+    const wk = Math.max(1, Number(m[1]) - 2);
+    const twin = sessionsForWeek(program, wk).find((x) => x.kind === 'resistance' && x.id.endsWith(`-${m[2]}`) && x.phase !== 'Deload');
+    if (!twin) return sess;
+    return { ...twin, id: sess.id, day: sess.day, skippedDeload: true };
+  } catch { return sess; }
+}
+
 function plainSessions(program, week, keyOverride) {
   const key = keyOverride || cycleKey(program);
   const cyc = CYCLES[key];

@@ -40,7 +40,7 @@ import { unlockAudio, doubleBeep, keepAwake } from '../../lib/beep';
 import { flexSuggestion, flexSession } from '../program/flex';
 import { startOfWeek } from '../../lib/week';
 import { MoveProgramCard, MoveProgramLink, useProgramWeek, useHr } from '../program/ProgramCards';
-import { programTitle, zoneText, intervalLine } from '../program/programs';
+import { programTitle, zoneText, intervalLine, skipDeloadSession } from '../program/programs';
 import { useExperience } from '../experience/useExperience';
 import { blockedByExperience, knowsLift, lovedLifts } from '../experience/movements';
 
@@ -1027,7 +1027,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
         // Powerlifting days: first lift main, second lift secondary, everything else accessory.
         if (appliedSession.leads) {
           const rl = ex.lead === 0 ? appliedSession.presc : ex.lead === 1 ? (appliedSession.sec || appliedSession.acc) : appliedSession.acc;
-          return [{ ...ex, sets: rl.sets, reps: holdReps(ex) ?? rl.reps }];
+          return [{ ...ex, sets: rl.sets, reps: holdReps(ex) ?? rl.reps, rpe: rl.rpe }];
         }
         const isMain = !appliedSession.acc || (isCompound(ex.name) && mains++ < appliedSession.mainCount);
         const rxn = isMain ? appliedSession.presc : appliedSession.acc;
@@ -1035,7 +1035,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
         // A Light day (12-15 everywhere) still opens with its first two big lifts a little heavier, 10-12, so the day isn't one flat prescription.
         const lightLead = isMain && appliedSession.label === 'Light' && appliedSession.phase !== 'Deload' && rxn.reps === '12-15' && isCompound(ex.name) && lightLeads++ < 2;
         const reps = holdReps(ex) ?? (lightLead ? '10-12' : appliedSession.phase === 'Deload' || appliedSession.acc ? rxn.reps : repsFor(ex.name, rxn.reps));
-        return [{ ...ex, sets: rxn.sets, reps }];
+        return [{ ...ex, sets: rxn.sets, reps, rpe: rxn.rpe }];
       });
     }
 
@@ -1669,7 +1669,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
         </button>
       )}
 
-      {wishesOpen && <NewSuggestionSheet groups={selectedGroups} onClose={() => { setWishesOpen(false); setReadiness(null); }} onConfirm={(o) => { setWishes(o); setWishesOpen(false); setQuickStart(true); }} onPaste={() => { setWishesOpen(false); setReadiness(null); setPasteOpen(true); }} />}
+      {wishesOpen && <NewSuggestionSheet groups={selectedGroups} onClose={() => { setWishesOpen(false); setReadiness(null); }} deload={programSession?.phase === 'Deload' && programSession?.kind === 'resistance'} onConfirm={(o) => { if (o?.skipDeload && programSession && program) setProgramSession(skipDeloadSession(program, programSession)); setWishes(o); setWishesOpen(false); setQuickStart(true); }} onPaste={() => { setWishesOpen(false); setReadiness(null); setPasteOpen(true); }} />}
       {readinessOpen && <ReadinessSheet injuries={injuries} onCancel={() => setReadinessOpen(false)} onConfirm={(r) => { setReadiness(r); setReadinessOpen(false); setQuickStart(true); }} />}
       {checkInWorkoutId && <CheckInSheet onSave={(f) => saveCheckIn(f)} onReflect={onJournalAfterWorkout ? (f) => saveCheckIn(f, true) : null} onSkip={() => setCheckInWorkoutId(null)} />}
       {showProgramSheet && user && (
@@ -3773,7 +3773,8 @@ function PairChooser({ exercise, next, others = [], onNext, onPickExisting, onOt
 }
 
 // "What do you want more of?" before a whole new suggestion: pick muscles to get extra lifts, and/or the kind of equipment.
-function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste }) {
+function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload }) {
+  const [skipDeload, setSkipDeload] = useState(false);
   const [say, setSay] = useState(false); // "I Want a Say" swaps the three choices for the pickers
   const [more, setMore] = useState([]);
   const [skip, setSkip] = useState([]);
@@ -3797,7 +3798,13 @@ function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste }) {
   const pick = { background: INK_3, color: PAPER };
   const selectCls = 'w-full rounded-md px-2.5 py-2.5 text-sm';
   const big = 'w-full rounded-md py-3 text-sm font-medium';
-  const build = (o) => onConfirm(o || { more: [], skip: [], gear: 'any', count: null });
+  const build = (o) => onConfirm({ ...(o || { more: [], skip: [], gear: 'any', count: null }), skipDeload });
+  const deloadRow = deload && (
+    <label style={{ color: PAPER }} className="flex items-center justify-center gap-2 text-sm mb-3">
+      <input type="checkbox" checked={skipDeload} onChange={(e) => setSkipDeload(e.target.checked)} />
+      Feeling Good? Skip the Deload Today
+    </label>
+  );
   return (
     <Portal>
       <div className="fixed inset-0 z-50 flex items-end justify-center">
@@ -3807,6 +3814,7 @@ function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste }) {
           {!say ? (
             <>
               <div style={{ color: PAPER }} className="text-base font-medium mb-3">Want a say in this workout?</div>
+              {deloadRow}
               <div className="space-y-2">
                 <button onClick={() => build()} style={{ background: SKY, color: INK }} className={big}>Build It for Me</button>
                 <button onClick={() => setSay(true)} style={pick} className={big}>I Want a Say</button>
@@ -4757,7 +4765,7 @@ function WeightRepsInput({ exercise, style, bodyweight, last, onLog, nextSetNumb
   // there is no label row above them.
   const rmTarget = targetLoad(style, oneRmFor(exercise.name));
   const contextBits = [
-    `Target ${exercise.sets}×${exercise.reps}`,
+    `Target ${exercise.sets}×${exercise.reps}${exercise.rpe ? ` · RPE ${String(exercise.rpe).replace('-', '–')}` : ''}`,
     rmTarget && `Aim ${rmTarget.low}–${rmTarget.high} lb`,
     last && `Last ${last.isBodyweight ? bwLabel(last.weight, bodyweight) : shownW(last.weight)}×${last.durationSeconds ? `${last.durationSeconds}s` : (last.reps ?? '—')}`,
     warmNow ? `Warm-up set, then ${shownW(workingW)}` : suggestion && (useBodyweight ? `Try +${suggestion.weight} lb` : `Try ${shownW(suggestion.weight)}`),
