@@ -40,7 +40,7 @@ import { unlockAudio, doubleBeep, keepAwake } from '../../lib/beep';
 import { flexSuggestion, flexSession } from '../program/flex';
 import { startOfWeek } from '../../lib/week';
 import { MoveProgramCard, MoveProgramLink, useProgramWeek, useHr } from '../program/ProgramCards';
-import { programTitle, zoneText, intervalLine, skipDeloadSession } from '../program/programs';
+import { programTitle, zoneText, intervalLine, skipDeloadSession, buildTwinByName } from '../program/programs';
 import { useExperience } from '../experience/useExperience';
 import { blockedByExperience, knowsLift, lovedLifts } from '../experience/movements';
 
@@ -699,6 +699,24 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
   function dismissStarter() {
     try { localStorage.setItem('groove:starterDismissed', '1'); } catch { /* storage blocked */ }
     setStarterGone(true);
+  }
+
+  // Started on a deload day but feeling good: swap the unfinished targets for a normal week's, without starting over.
+  function skipDeloadLive() {
+    if (!activeWorkout || !program) return;
+    const key = `groove:programSession:${activeWorkout.id}`;
+    let m = null;
+    try { m = JSON.parse(localStorage.getItem(key) || 'null'); } catch { /* ignore */ }
+    const twin = m && buildTwinByName(program, m.name);
+    if (!twin) return;
+    let mains = 0;
+    setPlanExercises((prev) => prev.map((ex) => {
+      if (ex.type !== 'resistance' || holdReps(ex)) return ex;
+      const isMain = !twin.acc || (isCompound(ex.name) && mains++ < twin.mainCount);
+      const rx = isMain ? twin.presc : twin.acc;
+      return { ...ex, sets: rx.sets, reps: rx.reps, rpe: rx.rpe };
+    }));
+    try { localStorage.setItem(key, JSON.stringify({ ...m, main: twin.presc, sec: twin.sec, acc: twin.acc, phase: 'Build' })); } catch { /* storage blocked */ }
   }
 
   function beginProgramSession(sess) {
@@ -1693,6 +1711,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
         <ActiveWorkout
           onProgress={(p) => setProgress((prev) => (prev.done === p.done && prev.total === p.total ? prev : p))}
           guide={workoutGuide(activeWorkout)}
+          onSkipDeload={program ? skipDeloadLive : null}
           onChangeLocation={changeLocation}
           combinedActivity={(() => {
             try { return localStorage.getItem(`groove:combinedActivity:${activeWorkout.id}`) || ''; } catch { return ''; }
@@ -2583,7 +2602,7 @@ function workoutGuide(workout) {
       const lines = [`${m.exercises} exercises · ${m.main.sets} × ${dash(m.main.reps)} · RPE ${dash(m.main.rpe)} · rest ${dash(m.main.rest)}`];
       if (m.sec) lines.push(`Second lift ${m.sec.sets} × ${dash(m.sec.reps)} · RPE ${dash(m.sec.rpe)} · rest ${dash(m.sec.rest)}`);
       if (m.acc) lines.push(`Accessories ${m.acc.sets} × ${dash(m.acc.reps)} · RPE ${dash(m.acc.rpe)}`);
-      return { title: `${m.program} · ${m.name}`, lines };
+      return { title: `${m.program} · ${m.name}`, lines, deload: m.phase === 'Deload' };
     }
   } catch { /* ignore */ }
   // Foam rolling sessions: one line on how to roll, and where the how-to lives.
@@ -2615,7 +2634,7 @@ function workoutGuide(workout) {
 }
 
 function ActiveWorkout({
-  guide, onChangeLocation,
+  guide, onChangeLocation, onSkipDeload,
   combinedLayout,
   combinedActivity: combinedActivityRaw,
   workout, exercises, sets, lastPerformance, bodyweight, hrZones,
@@ -3018,6 +3037,7 @@ function ActiveWorkout({
         <div className="mb-3 text-center">
           {guide.title && <div style={{ color: PAPER_DIM }} className="text-sm font-medium">{guide.title}</div>}
           {guide.lines.map((l) => <div key={l} style={{ color: TEXT_SOFT }} className="text-sm">{l}</div>)}
+          {guide.deload && onSkipDeload && <button onClick={onSkipDeload} style={{ color: SKY }} className="text-sm font-medium underline mt-1">Feeling Good? Skip the Deload</button>}
         </div>
       )}
 

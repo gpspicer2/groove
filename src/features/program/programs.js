@@ -481,6 +481,14 @@ export function skipDeloadSession(program, sess) {
   } catch { return sess; }
 }
 
+// For a workout already underway: the normal-week version of a deload session, found by its name (week 2 of the cycle).
+export function buildTwinByName(program, name) {
+  try {
+    const base = String(name || '').replace(/ · (Deload|Heavy|Moderate|Light)$/, '');
+    return sessionsForWeek(program, 2).find((x) => x.kind === 'resistance' && x.phase !== 'Deload' && String(x.name).replace(/ · (Deload|Heavy|Moderate|Light)$/, '') === base) || null;
+  } catch { return null; }
+}
+
 function plainSessions(program, week, keyOverride) {
   const key = keyOverride || cycleKey(program);
   const cyc = CYCLES[key];
