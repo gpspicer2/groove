@@ -4591,11 +4591,11 @@ function WeightRepsInput({ exercise, style, bodyweight, last, onLog, nextSetNumb
   const startWeight = warmNow ? warmW : warmDone ? workingW : startWeightBase;
   // Plate-loaded machines are usually loaded by the plates on each side, so those lifts can be typed per side
   // (stored as the total of both sides, so lb lifted and kcal stay right). On by default for them, remembered per exercise.
-  const plateName = plateTag || pickedSmith || /plate.?loaded|smith|hack squat|leg press|t-?bar|^hip thrust$/i.test(exercise.name || '');
+  const plateName = plateTag || pickedSmith || /plate.?loaded|smith|hack squat|leg press|t-?bar|belt squat|^hip thrust$/i.test(exercise.name || '');
   const perSideEligible = !useBodyweight && (plateName || isBarbell); // barbells too: plates per side + the bar
   const perSideKey = `groove:perSide:${(exercise.name || '').toLowerCase()}${plateTag ? ':plate' : ''}`;
-  // A T-bar row has all its plates on one bar, so it starts on the total weight, not per side.
-  const perSideDefault = plateName && !/t-?bar/i.test(exercise.name || '');
+  // A T-bar row has all its plates on one bar, and a belt squat shows its total load on the machine, so both start on total weight.
+  const perSideDefault = plateName && !/t-?bar|belt squat/i.test(exercise.name || '');
   const [perSideOn, setPerSideOn] = useState(() => {
     try { const v = localStorage.getItem(perSideKey); return v == null ? perSideDefault : v === '1'; } catch { return perSideDefault; }
   });
