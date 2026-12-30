@@ -714,7 +714,8 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
       if (ex.type !== 'resistance' || holdReps(ex)) return ex;
       const isMain = !twin.acc || (isCompound(ex.name) && mains++ < twin.mainCount);
       const rx = isMain ? twin.presc : twin.acc;
-      return { ...ex, sets: rx.sets, reps: rx.reps, rpe: rx.rpe };
+      // Same variety as a fresh session: single-joint lifts run a couple of reps above the big lifts.
+      return { ...ex, sets: rx.sets, reps: isMain && !twin.acc ? (isCompound(ex.name) ? rx.reps : repsFor(ex.name, rx.reps)) : rx.reps, rpe: rx.rpe };
     }));
     try { localStorage.setItem(key, JSON.stringify({ ...m, main: twin.presc, sec: twin.sec, acc: twin.acc, phase: 'Build' })); } catch { /* storage blocked */ }
   }

@@ -469,24 +469,25 @@ function blendSessions(program, week) {
   return out;
 }
 
-// "I'm feeling good, skip the deload": the same session with a normal build week's prescription (two weeks back), keeping its id.
-export function skipDeloadSession(program, sess) {
+// "I'm feeling good, skip the deload": the same day from a normal build week, preferring the Heavy day so the weights can go up.
+const LABEL_RE = / · (Deload|Heavy|Moderate|Light)$/;
+function heavyTwin(program, name, idSuffix) {
   try {
-    const m = /^w(\d+)-(.+)$/.exec(sess.id || '');
-    if (!m || sess.phase !== 'Deload' || sess.kind !== 'resistance') return sess;
-    const wk = Math.max(1, Number(m[1]) - 2);
-    const twin = sessionsForWeek(program, wk).find((x) => x.kind === 'resistance' && x.id.endsWith(`-${m[2]}`) && x.phase !== 'Deload');
-    if (!twin) return sess;
-    return { ...twin, id: sess.id, day: sess.day, skippedDeload: true };
-  } catch { return sess; }
-}
-
-// For a workout already underway: the normal-week version of a deload session, found by its name (week 2 of the cycle).
-export function buildTwinByName(program, name) {
-  try {
-    const base = String(name || '').replace(/ · (Deload|Heavy|Moderate|Light)$/, '');
-    return sessionsForWeek(program, 2).find((x) => x.kind === 'resistance' && x.phase !== 'Deload' && String(x.name).replace(/ · (Deload|Heavy|Moderate|Light)$/, '') === base) || null;
+    const base = String(name || '').replace(LABEL_RE, '');
+    const found = [1, 2, 3].map((w) => sessionsForWeek(program, w).find((x) => x.kind === 'resistance' && x.phase !== 'Deload'
+      && ((idSuffix && x.id.endsWith(`-${idSuffix}`)) || String(x.name).replace(LABEL_RE, '') === base))).filter(Boolean);
+    return found.find((x) => x.label === 'Heavy') || found.find((x) => x.label === 'Moderate') || found[0] || null;
   } catch { return null; }
+}
+export function skipDeloadSession(program, sess) {
+  const m = /^w(\d+)-(.+)$/.exec(sess.id || '');
+  if (!m || sess.phase !== 'Deload' || sess.kind !== 'resistance') return sess;
+  const twin = heavyTwin(program, sess.name, m[2]);
+  return twin ? { ...twin, id: sess.id, day: sess.day, skippedDeload: true } : sess;
+}
+// For a workout already underway: the normal-week version of a deload session, found by its name.
+export function buildTwinByName(program, name) {
+  return heavyTwin(program, name, null);
 }
 
 function plainSessions(program, week, keyOverride) {
