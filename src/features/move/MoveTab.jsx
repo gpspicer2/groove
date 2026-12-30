@@ -3038,7 +3038,7 @@ function ActiveWorkout({
         <div className="mb-3 text-center">
           {guide.title && <div style={{ color: PAPER_DIM }} className="text-sm font-medium">{guide.title}</div>}
           {guide.lines.map((l) => <div key={l} style={{ color: TEXT_SOFT }} className="text-sm">{l}</div>)}
-          {guide.deload && onSkipDeload && <button onClick={onSkipDeload} style={{ color: SKY }} className="text-sm font-medium underline mt-1">Feeling Good? Skip the Deload</button>}
+          {guide.deload && onSkipDeload && <button onClick={onSkipDeload} style={{ color: TEXT_SOFT }} className="text-xs underline mt-1">Not a Deload Day? Change It</button>}
         </div>
       )}
 
@@ -3821,10 +3821,7 @@ function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload }) {
   const big = 'w-full rounded-md py-3 text-sm font-medium';
   const build = (o) => onConfirm({ ...(o || { more: [], skip: [], gear: 'any', count: null }), skipDeload });
   const deloadRow = deload && (
-    <label style={{ color: PAPER }} className="flex items-center justify-center gap-2 text-sm mb-3">
-      <input type="checkbox" checked={skipDeload} onChange={(e) => setSkipDeload(e.target.checked)} />
-      Feeling Good? Skip the Deload Today
-    </label>
+    <div style={{ color: TEXT_SOFT }} className="text-sm mb-3">{skipDeload ? 'Plan: a normal week, heavier lifts.' : 'Plan: a deload day, lighter sets at about RPE 6. Tap I Want a Say to change it.'}</div>
   );
   return (
     <Portal>
@@ -3871,6 +3868,15 @@ function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload }) {
                     {groups.map((g) => <button key={g} onClick={() => toggleSkip(g)} style={chip(skip.includes(g))} className="rounded-full px-3.5 py-1.5 text-sm">{g}</button>)}
                   </div>
                 </>
+              )}
+              {deload && (
+                <div className="mb-3 text-left">
+                  {label("Today's Plan")}
+                  <select value={skipDeload ? 'normal' : 'deload'} onChange={(e) => setSkipDeload(e.target.value === 'normal')} style={{ background: INK_3, color: PAPER }} className={selectCls}>
+                    <option value="deload">Deload Day (As Planned)</option>
+                    <option value="normal">Normal Week, Heavier Lifts</option>
+                  </select>
+                </div>
               )}
               <div className="grid grid-cols-2 gap-3 mb-4">
                 <div>
