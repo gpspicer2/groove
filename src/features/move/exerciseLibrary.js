@@ -230,6 +230,32 @@ export const EXERCISE_LIBRARY = {
   ],
 };
 
+// "Something new": lifts that are not part of the everyday library. Suggested workouts leave them out unless the member asks
+// to try something new (they are passed in `prefer`); they always show in Swap and Add lists.
+const NOVEL_LIFTS = {
+  Shoulders: [
+    { name: 'Sots Press', sets: 3, reps: '6-8', equipment: 'barbell' },
+    { name: 'Landmine Press', sets: 3, reps: '8-10', equipment: 'barbell' },
+  ],
+  Legs: [
+    { name: 'Cossack Squat', sets: 3, reps: '6-8', equipment: 'bodyweight' },
+    { name: 'Tibialis Raise', sets: 3, reps: '12-15', equipment: 'bodyweight' },
+  ],
+  Quadriceps: [{ name: 'Cossack Squat', sets: 3, reps: '6-8', equipment: 'bodyweight' }],
+  Hamstrings: [{ name: 'Nordic Hamstring Curl', sets: 3, reps: '5-8', equipment: 'bodyweight' }],
+  Glutes: [{ name: 'Cable Pull-Through', sets: 3, reps: '12-15', equipment: 'cable' }],
+  Back: [{ name: 'Landmine Row', sets: 3, reps: '8-12', equipment: 'barbell' }],
+  Biceps: [{ name: 'Zottman Curl', sets: 3, reps: '8-12', equipment: 'dumbbell' }],
+  Core: [
+    { name: 'Pallof Press', sets: 3, reps: '10-12', equipment: 'cable' },
+    { name: 'Turkish Get-Up', sets: 3, reps: '3-5', equipment: 'dumbbell' },
+  ],
+};
+Object.entries(NOVEL_LIFTS).forEach(([g, list]) => EXERCISE_LIBRARY[g].push(...list.map((e) => ({ ...e, novel: true }))));
+export const NOVEL_NAMES = [...new Set(Object.values(NOVEL_LIFTS).flat().map((e) => e.name))];
+export const isNovelLift = (name) => NOVEL_NAMES.includes(name);
+
+
 // Olympic lifts and other technical lifts: only suggested to members who say they are comfortable with them
 // (Account > Lifting Preferences).
 export const ADVANCED_LIFTS = Object.values(EXERCISE_LIBRARY).flat().filter((e) => e.advanced).map((e) => e.name);
@@ -363,7 +389,7 @@ function ensureSquatVariation(final, muscleGroups, style, location, recentNames,
   const styleConfig = STYLE_CONFIG[style] || {};
   for (const group of LEG_GROUPS) {
     if (!muscleGroups.includes(group)) continue;
-    const pool = filterByLocation(EXERCISE_LIBRARY[group] || [], location).filter((e) => SQUAT_PATTERN.test(e.name) && !exclude.includes(e.name));
+    const pool = filterByLocation(EXERCISE_LIBRARY[group] || [], location).filter((e) => SQUAT_PATTERN.test(e.name) && !e.novel && !exclude.includes(e.name));
     if (pool.length === 0) continue;
     const pick = pool.find((e) => !recentNames.includes(e.name)) || pool[0];
     const added = { ...pick, muscleGroup: group, sets: styleConfig.sets ?? pick.sets, reps: holdReps(pick) ?? styleConfig.reps ?? pick.reps };
@@ -524,7 +550,7 @@ function generateWorkoutCore(muscleGroups, style, recentNames = [], location = n
   const usedNames = new Set();
   const usedFamilies = new Set();
   const lists = muscleGroups.map((group) => {
-    const pool = filterByLocation(EXERCISE_LIBRARY[group] || [], location).filter((e) => !exclude.includes(e.name));
+    const pool = filterByLocation(EXERCISE_LIBRARY[group] || [], location).filter((e) => !exclude.includes(e.name) && (!e.novel || prefer.includes(e.name)));
     // A pull-up or chin-up done this week rules out every pull-up and chin-up (they are the same movement), and the two never
     // sit in one workout.
     const pool2 = recentNames.some((n) => VPULL_RE.test(n)) ? pool.filter((e) => !VPULL_RE.test(e.name)) : pool;

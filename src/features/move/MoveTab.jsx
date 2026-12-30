@@ -963,7 +963,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
       const wishCap = typeof wishes?.count === 'number' ? wishes.count : null;
       const WISH_GEAR = { free: ['barbell', 'dumbbell'], machines: ['machine', 'cable', 'smith'], bodyweight: ['bodyweight'] };
       const gearOut = WISH_GEAR[wishes?.gear] ? Object.values(EXERCISE_LIBRARY).flat().filter((e) => !WISH_GEAR[wishes.gear].includes(e.equipment)).map((e) => e.name) : [];
-      const buildPlan = (extra) => generateWorkout(wishGroups, selectedStyle, [...new Set(recentNames)], selectedLocation, wishCap ? Math.max(2, Math.ceil(wishCap / Math.max(1, wishGroups.length))) : perGroup, profile?.gender, [...blocked, ...extra], wishCap || (programSession?.leads ? programSession.exercises + 3 : programSession && programSession.exercises > 6 ? programSession.exercises : undefined), lovedLifts(experience.answers), wishMore)
+      const buildPlan = (extra) => generateWorkout(wishGroups, selectedStyle, [...new Set(recentNames)], selectedLocation, wishCap ? Math.max(2, Math.ceil(wishCap / Math.max(1, wishGroups.length))) : perGroup, profile?.gender, [...blocked, ...extra], wishCap || (programSession?.leads ? programSession.exercises + 3 : programSession && programSession.exercises > 6 ? programSession.exercises : undefined), [...lovedLifts(experience.answers), ...(wishes?.fresh ? freshPicks(wishGroups, blocked) : [])], wishMore)
         .map((ex) => ({ ...ex, type: 'resistance', supersetId: null }));
       plan = buildPlan(gearOut);
       if (plan.length < Math.min(3, wishCap || 3)) plan = buildPlan([]);
@@ -1245,7 +1245,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
     const GEAR = { free: ['barbell', 'dumbbell'], machines: ['machine', 'cable', 'smith'], bodyweight: ['bodyweight'] };
     const gearOut = GEAR[opts.gear] ? Object.values(EXERCISE_LIBRARY).flat().filter((e) => !GEAR[opts.gear].includes(e.equipment)).map((e) => e.name) : [];
     const vpullRecent = recentNames.filter((n) => /Pull-Ups?\b|Chin-Ups?\b/i.test(n));
-    const build = (extra, recent = [...new Set([...current, ...recentNames])]) => generateWorkout(useGroups, w.style, recent, w.location, lenCap ? Math.max(2, Math.ceil(lenCap / Math.max(1, useGroups.length))) : 2, profile?.gender, [...blocked, ...keptLifts.map((e) => e.name), ...extra], lenCap || prog ? (lenCap || (more.length ? Math.max(1, oldLifts.length - keep) : oldLifts.length + 3)) : ready.tired ? 4 : undefined, lovedLifts(experience.answers), more)
+    const build = (extra, recent = [...new Set([...current, ...recentNames])]) => generateWorkout(useGroups, w.style, recent, w.location, lenCap ? Math.max(2, Math.ceil(lenCap / Math.max(1, useGroups.length))) : 2, profile?.gender, [...blocked, ...keptLifts.map((e) => e.name), ...extra], lenCap || prog ? (lenCap || (more.length ? Math.max(1, oldLifts.length - keep) : oldLifts.length + 3)) : ready.tired ? 4 : undefined, [...lovedLifts(experience.answers), ...(opts.fresh ? freshPicks(useGroups, blocked) : [])], more)
       .map((ex) => ({ ...ex, type: 'resistance', supersetId: null }));
     let generated = build(gearOut);
     if (generated.length < 3) generated = build([]);
@@ -3825,7 +3825,15 @@ function PairChooser({ exercise, next, others = [], onNext, onPickExisting, onOt
 }
 
 // "What do you want more of?" before a whole new suggestion: pick muscles to get extra lifts, and/or the kind of equipment.
+// A couple of the "something new" lifts for the chosen muscles (random, never blocked by injuries or Skip It).
+function freshPicks(groups, blocked = []) {
+  const names = [];
+  groups.forEach((g) => (EXERCISE_LIBRARY[g] || []).forEach((e) => { if (e.novel && !blocked.includes(e.name) && !names.includes(e.name)) names.push(e.name); }));
+  return names.sort(() => Math.random() - 0.5).slice(0, 2);
+}
+
 function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload, leadOptions }) {
+  const [fresh, setFresh] = useState(false);
   const [lead, setLead] = useState([]);
   const [leadQ, setLeadQ] = useState('');
   const lift = useKeyboardLift();
@@ -3853,7 +3861,7 @@ function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload, leadO
   const pick = { background: INK_3, color: PAPER };
   const selectCls = 'w-full rounded-md px-2.5 py-2.5 text-sm';
   const big = 'w-full rounded-md py-3 text-sm font-medium';
-  const build = (o) => onConfirm({ ...(o || { more: [], skip: [], gear: 'any', count: null }), skipDeload, lead });
+  const build = (o) => onConfirm({ ...(o || { more: [], skip: [], gear: 'any', count: null }), skipDeload, lead, fresh });
   const deloadRow = deload && (
     <div style={{ color: TEXT_SOFT }} className="text-sm mb-3">{skipDeload ? 'Plan: a normal week, heavier lifts.' : 'Plan: a deload day, lighter sets at about RPE 6. Tap I Want a Say to change it.'}</div>
   );
@@ -3903,6 +3911,7 @@ function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload, leadO
                   </div>
                 </>
               )}
+              <button onClick={() => setFresh((v) => !v)} style={chip(fresh)} className="rounded-full px-4 py-2 text-sm mb-3">{fresh ? '✓ ' : ''}Try Something New</button>
               {leadOptions && (
                 <div className="mb-3">
                   {label('Lead With (Optional)')}
