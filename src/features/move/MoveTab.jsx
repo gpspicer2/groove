@@ -989,6 +989,19 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
         plan = [...leadEntries, ...plan.filter((ex) => !names.has(ex.name) && !(family && ex.name.includes(family)))];
       }
       // Run down: a shorter session with one fewer set per exercise.
+      // Lifts the member asked to lead with go first (library lifts keep their usual sets and reps; hand-typed ones use the style's).
+      if (wishes?.lead?.length) {
+        const cfg = STYLE_CONFIG[selectedStyle] || {};
+        const leadEntries = wishes.lead.map((n) => {
+          const g = Object.keys(EXERCISE_LIBRARY).find((k) => EXERCISE_LIBRARY[k].some((e) => e.name === n));
+          const lib = g ? EXERCISE_LIBRARY[g].find((e) => e.name === n) : null;
+          const own = recentLifts.find((r) => r.name === n);
+          return lib ? { ...lib, muscleGroup: g, type: 'resistance', supersetId: null } : { name: n, muscleGroup: own?.group || selectedGroups[0], sets: cfg.sets || 3, reps: cfg.reps || '8-12', type: 'resistance', supersetId: null };
+        });
+        const names = new Set(leadEntries.map((e) => e.name));
+        plan = [...leadEntries, ...plan.filter((ex) => !names.has(ex.name))];
+        if (wishCap && plan.length > wishCap) plan = plan.slice(0, Math.max(wishCap, leadEntries.length));
+      }
       if (readiness?.tired) plan = plan.slice(0, 4).map((ex) => ({ ...ex, sets: Math.max(2, (ex.sets || 3) - 1) }));
     }
     if (pastedPlan) plan = pastedPlan.map((e) => ({ ...e }));
@@ -1671,6 +1684,20 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
     .filter((s) => s.movementType !== 'aerobic' && s.movementType !== 'flexibility' && s.muscleGroup && s.muscleGroup !== 'Warm-up' && workoutStart.has(s.workoutId))
     .map((s) => ({ group: s.muscleGroup, at: workoutStart.get(s.workoutId) }));
 
+  // Lifts the member has actually done, most recent first (custom ones like Belt Squat included): they lead the Swap and Lead With lists.
+  const recentLifts = (() => {
+    const seen = new Map();
+    sets.filter((x) => x.movementType !== 'aerobic' && x.movementType !== 'flexibility' && x.muscleGroup && x.muscleGroup !== 'Warm-up' && workoutStart.has(x.workoutId) && x.exerciseName)
+      .forEach((x) => { const t = new Date(workoutStart.get(x.workoutId)).getTime() || 0; const cur = seen.get(x.exerciseName); if (!cur || t > cur.t) seen.set(x.exerciseName, { name: x.exerciseName, group: x.muscleGroup, t }); });
+    return [...seen.values()].sort((a, b) => b.t - a.t);
+  })();
+
+  // Choices for "Lead With": what the member does most recently, then the library lifts for the chosen muscles.
+  const leadOptions = [
+    ...recentLifts.filter((r) => selectedGroups.includes(r.group) || selectedGroups.some((g) => LEGS_BUNDLE.includes(g) && LEGS_BUNDLE.includes(r.group))).map((r) => ({ name: r.name })),
+    ...selectedGroups.flatMap((g) => (EXERCISE_LIBRARY[g] || []).map((e) => ({ name: e.name }))),
+  ].filter((o, i, a) => a.findIndex((x) => x.name === o.name) === i);
+
   // A flex day (after the plan's sessions are done) and a "suggest for me" muscle pick both come from what this week has covered.
   const weekStart = startOfWeek(new Date(), profile?.week_start_day || 'sunday');
   const flexSug = flexSuggestion(recentTrained, weekStart, Date.now(), true);
@@ -1688,7 +1715,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
         </button>
       )}
 
-      {wishesOpen && <NewSuggestionSheet groups={selectedGroups} onClose={() => { setWishesOpen(false); setReadiness(null); }} deload={programSession?.phase === 'Deload' && programSession?.kind === 'resistance'} onConfirm={(o) => { if (o?.skipDeload && programSession && program) setProgramSession(skipDeloadSession(program, programSession)); setWishes(o); setWishesOpen(false); setQuickStart(true); }} onPaste={() => { setWishesOpen(false); setReadiness(null); setPasteOpen(true); }} />}
+      {wishesOpen && <NewSuggestionSheet groups={selectedGroups} leadOptions={leadOptions} onClose={() => { setWishesOpen(false); setReadiness(null); }} deload={programSession?.phase === 'Deload' && programSession?.kind === 'resistance'} onConfirm={(o) => { if (o?.skipDeload && programSession && program) setProgramSession(skipDeloadSession(program, programSession)); setWishes(o); setWishesOpen(false); setQuickStart(true); }} onPaste={() => { setWishesOpen(false); setReadiness(null); setPasteOpen(true); }} />}
       {readinessOpen && <ReadinessSheet injuries={injuries} onCancel={() => setReadinessOpen(false)} onConfirm={(r) => { setReadiness(r); setReadinessOpen(false); setQuickStart(true); }} />}
       {checkInWorkoutId && <CheckInSheet onSave={(f) => saveCheckIn(f)} onReflect={onJournalAfterWorkout ? (f) => saveCheckIn(f, true) : null} onSkip={() => setCheckInWorkoutId(null)} />}
       {showProgramSheet && user && (
@@ -1710,6 +1737,7 @@ export default function MoveTab({ onJournalAfterWorkout, deepLinkWorkoutId, onCo
 
       {activeWorkout ? (
         <ActiveWorkout
+          recentLifts={recentLifts}
           onProgress={(p) => setProgress((prev) => (prev.done === p.done && prev.total === p.total ? prev : p))}
           guide={workoutGuide(activeWorkout)}
           onSkipDeload={program ? skipDeloadLive : null}
@@ -2642,7 +2670,7 @@ function ActiveWorkout({
   onLogSet, onDeleteSet, onUpdateSet, onReplace, onNewSuggestion, onMoveGroup, onReorderGroup, onPairExisting, onPairNew, onPairCardio, onUnpair,
   onAddExercise, onAddSuperset, onAddAerobic, onAddFlexibility, onAddStretch, onAddWarmup,
   onAddWarmupDrill, onRenameWarmupDrill, onRemoveWarmupDrill, onReorderWarmupDrill,
-  onRemoveExercise, onFinish, onFinishSoon, onDiscard, onProgress,
+  onRemoveExercise, onFinish, onFinishSoon, onDiscard, onProgress, recentLifts,
 }) {
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState(false);
@@ -3486,6 +3514,7 @@ function ActiveWorkout({
           exercise={exercises[pairIndex]}
           usedNames={exercises.map((e) => e.name)}
           location={workout.location}
+          history={recentLifts}
           onPick={(next) => { onPairNew(pairIndex, next); setActiveGroupKey(null); setPairIndex(null); setPairPicking(false); }}
           onClose={() => { setPairIndex(null); setPairPicking(false); }}
         />
@@ -3502,6 +3531,7 @@ function ActiveWorkout({
           exercise={exercises[swapIndex]}
           usedNames={exercises.map((e) => e.name)}
           location={workout.location}
+          history={recentLifts}
           onPick={(next) => {
             const wasOpenAerobic = exercises[swapIndex]?.type === 'aerobic';
             onReplace(swapIndex, next);
@@ -3794,7 +3824,9 @@ function PairChooser({ exercise, next, others = [], onNext, onPickExisting, onOt
 }
 
 // "What do you want more of?" before a whole new suggestion: pick muscles to get extra lifts, and/or the kind of equipment.
-function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload }) {
+function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload, leadOptions }) {
+  const [lead, setLead] = useState([]);
+  const [leadQ, setLeadQ] = useState('');
   const [skipDeload, setSkipDeload] = useState(false);
   const [say, setSay] = useState(false); // "I Want a Say" swaps the three choices for the pickers
   const [more, setMore] = useState([]);
@@ -3815,11 +3847,11 @@ function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload }) {
   const areas = [['Chest', ['Chest']], ['Back', ['Back']], ['Legs', ['Legs']], ['Shoulders', ['Shoulders']], ['Arms', ['Biceps', 'Triceps']], ['Core', ['Core']]];
   const specifics = ['Quadriceps', 'Hamstrings', 'Glutes', 'Biceps', 'Triceps'];
   const specificOpen = specific || specifics.some((g) => more.includes(g));
-  const label = (t) => <div style={{ color: TEXT_SOFT }} className="text-xs font-medium mb-1.5 text-left">{t}</div>;
+  const label = (t) => <div style={{ color: TEXT_SOFT }} className="text-xs font-medium mb-1.5 text-center">{t}</div>;
   const pick = { background: INK_3, color: PAPER };
   const selectCls = 'w-full rounded-md px-2.5 py-2.5 text-sm';
   const big = 'w-full rounded-md py-3 text-sm font-medium';
-  const build = (o) => onConfirm({ ...(o || { more: [], skip: [], gear: 'any', count: null }), skipDeload });
+  const build = (o) => onConfirm({ ...(o || { more: [], skip: [], gear: 'any', count: null }), skipDeload, lead });
   const deloadRow = deload && (
     <div style={{ color: TEXT_SOFT }} className="text-sm mb-3">{skipDeload ? 'Plan: a normal week, heavier lifts.' : 'Plan: a deload day, lighter sets at about RPE 6. Tap I Want a Say to change it.'}</div>
   );
@@ -3848,29 +3880,45 @@ function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload }) {
                 <span className="w-8" />
               </div>
               {label('More of')}
-              <div className="flex flex-wrap gap-2 mb-2">
+              <div className="flex flex-wrap justify-center gap-2 mb-2">
                 {areas.map(([l, list]) => (
                   <button key={l} onClick={() => toggleMoreList(list)} style={chip(list.every((g) => more.includes(g)))} className="rounded-full px-3.5 py-1.5 text-sm">{l}</button>
                 ))}
               </div>
-              <button onClick={() => setSpecific((v) => !v)} style={{ color: TEXT_SOFT }} className="text-sm py-1 mb-2 flex items-center gap-1">
+              <button onClick={() => setSpecific((v) => !v)} style={{ color: TEXT_SOFT }} className="text-sm py-1 mb-2 flex items-center justify-center gap-1 mx-auto">
                 More Specific Muscles {specificOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </button>
               {specificOpen && (
-                <div className="flex flex-wrap gap-2 mb-3">
+                <div className="flex flex-wrap justify-center gap-2 mb-3">
                   {specifics.map((g) => <button key={g} onClick={() => toggleMoreList([g])} style={chip(more.includes(g))} className="rounded-full px-3.5 py-1.5 text-sm">{g}</button>)}
                 </div>
               )}
               {groups.length > 1 && (
                 <>
                   {label('Skip Today')}
-                  <div className="flex flex-wrap gap-2 mb-3">
+                  <div className="flex flex-wrap justify-center gap-2 mb-3">
                     {groups.map((g) => <button key={g} onClick={() => toggleSkip(g)} style={chip(skip.includes(g))} className="rounded-full px-3.5 py-1.5 text-sm">{g}</button>)}
                   </div>
                 </>
               )}
+              {leadOptions && (
+                <div className="mb-3">
+                  {label('Lead With (Optional)')}
+                  {lead.length > 0 && (
+                    <div className="flex flex-wrap justify-center gap-2 mb-2">
+                      {lead.map((n) => <button key={n} onClick={() => setLead((l) => l.filter((x) => x !== n))} style={chip(true)} className="rounded-full px-3.5 py-1.5 text-sm">{n} ✕</button>)}
+                    </div>
+                  )}
+                  <input value={leadQ} onChange={(e) => setLeadQ(titleCaseLive(e.target.value))} placeholder="Search for a lift" style={{ background: INK_3, color: PAPER }} className="w-full rounded-md px-3 py-2.5 text-base text-center outline-none" />
+                  <div className="flex flex-wrap justify-center gap-2 mt-2">
+                    {leadOptions.filter((o) => !lead.includes(o.name) && (!leadQ.trim() || wordsMatch(o.name, leadQ.trim()))).slice(0, 6).map((o) => (
+                      <button key={o.name} disabled={lead.length >= 3} onClick={() => { setLead((l) => [...l, o.name]); setLeadQ(''); }} style={{ ...pick, opacity: lead.length >= 3 ? 0.5 : 1 }} className="rounded-full px-3.5 py-1.5 text-sm">{o.name}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {deload && (
-                <div className="mb-3 text-left">
+                <div className="mb-3">
                   {label("Today's Plan")}
                   <select value={skipDeload ? 'normal' : 'deload'} onChange={(e) => setSkipDeload(e.target.value === 'normal')} style={{ background: INK_3, color: PAPER }} className={selectCls}>
                     <option value="deload">Deload Day (As Planned)</option>
@@ -3953,7 +4001,7 @@ function modalityChoices(exercise, usedNames, location) {
   return out.length > 1 ? out : [];
 }
 
-function SwapPicker({ exercise, usedNames, location, onPick, onClose }) {
+function SwapPicker({ exercise, usedNames, location, onPick, onClose, history = [] }) {
   const sheet = useSwipeDown(onClose);
   const [custom, setCustom] = useState('');
   const isAerobic = exercise.type === 'aerobic';
@@ -3968,6 +4016,11 @@ function SwapPicker({ exercise, usedNames, location, onPick, onClose }) {
       ? (FLEXIBILITY_LIBRARY[group] || [])
       : filterByLocation(EXERCISE_LIBRARY[group] || [], location)
   ).filter((e) => e.name !== exercise.name && !usedNames.includes(e.name));
+  // What the member actually does comes first (most recent on top), including lifts typed in by hand.
+  const rank = new Map(history.map((h, i) => [h.name, i]));
+  const byRecent = (list) => [...list].sort((a, b) => (rank.has(a.name) ? rank.get(a.name) : 1e6) - (rank.has(b.name) ? rank.get(b.name) : 1e6));
+  const known = new Set(Object.values(EXERCISE_LIBRARY).flat().map((e) => e.name));
+  const ownExtras = isAerobic || isFlex ? [] : history.filter((h) => h.group === group && !known.has(h.name) && h.name !== exercise.name && !usedNames.includes(h.name)).map((h) => ({ name: h.name, sets: 3, reps: '8-12' }));
   // Strength lifts: the same movement in another setup (other deadlifts, other chest presses...) comes first, from any muscle
   // group, then the rest of the muscle group's list.
   const family = !isAerobic && !isFlex ? liftFamily(exercise.name) : null;
@@ -3983,8 +4036,8 @@ function SwapPicker({ exercise, usedNames, location, onPick, onClose }) {
     });
   }
   const q = custom.trim();
-  const rest = pool.filter((e) => !similar.some((s) => s.name === e.name) && (!q || wordsMatch(e.name, q)));
-  const similarShown = similar.filter((e) => !q || wordsMatch(e.name, q));
+  const rest = byRecent([...ownExtras, ...pool]).filter((e) => !similar.some((s) => s.name === e.name) && (!q || wordsMatch(e.name, q)));
+  const similarShown = byRecent(similar).filter((e) => !q || wordsMatch(e.name, q));
   const swapRow = (e, g) => (
     <button
       key={e.name}
