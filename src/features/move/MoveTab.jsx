@@ -4,6 +4,7 @@ import { useSingleOpenRow } from '../../lib/useSingleOpenRow';
 import React, { useState, useEffect, useCallback, useRef, Fragment } from 'react';
 import { revealSoon } from '../../lib/reveal';
 import { useSwipeDown, GRAB_BAR_CLASS } from '../../lib/swipeDown';
+import { useKeyboardLift } from '../../lib/keyboardLift';
 import { useArmed } from '../../lib/useArmed';
 import { Timer, RotateCcw, Plus, X, Check, Replace, ChevronDown, ChevronUp, Trash2, Link2, GripVertical, SlidersHorizontal, Info, Activity, Dumbbell, PersonStanding, MoreHorizontal, Play, TrendingUp } from '../../lib/icons';
 import { supabase } from '../../lib/supabaseClient';
@@ -3827,6 +3828,7 @@ function PairChooser({ exercise, next, others = [], onNext, onPickExisting, onOt
 function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload, leadOptions }) {
   const [lead, setLead] = useState([]);
   const [leadQ, setLeadQ] = useState('');
+  const lift = useKeyboardLift();
   const [skipDeload, setSkipDeload] = useState(false);
   const [say, setSay] = useState(false); // "I Want a Say" swaps the three choices for the pickers
   const [more, setMore] = useState([]);
@@ -3857,9 +3859,9 @@ function NewSuggestionSheet({ groups, onConfirm, onClose, onPaste, deload, leadO
   );
   return (
     <Portal>
-      <div className="fixed inset-0 z-50 flex items-end justify-center">
+      <div style={lift.style} className="fixed inset-0 z-50 flex items-end justify-center">
         <div style={{ background: 'rgba(0,0,0,0.5)' }} className="absolute inset-0" onClick={onClose} />
-        <div ref={sheet.ref} {...sheet.handlers} style={{ background: INK_2, ...sheet.style }} className="relative w-full max-w-md rounded-t-xl px-4 pt-5 pb-6 text-center max-h-[92vh] overflow-y-auto">
+        <div ref={sheet.ref} {...sheet.handlers} style={{ background: INK_2, ...sheet.style, ...lift.sheetMax }} className="relative w-full max-w-md rounded-t-xl px-4 pt-5 pb-6 text-center max-h-[92vh] overflow-y-auto">
           <div style={{ background: TEXT_SOFT, opacity: 0.45 }} className={GRAB_BAR_CLASS} />
           {!say ? (
             <>
@@ -4003,6 +4005,7 @@ function modalityChoices(exercise, usedNames, location) {
 
 function SwapPicker({ exercise, usedNames, location, onPick, onClose, history = [] }) {
   const sheet = useSwipeDown(onClose);
+  const lift = useKeyboardLift();
   const [custom, setCustom] = useState('');
   const isAerobic = exercise.type === 'aerobic';
   const isFlex = exercise.type === 'flexibility';
@@ -4051,11 +4054,11 @@ function SwapPicker({ exercise, usedNames, location, onPick, onClose, history = 
 
   return (
     <Portal>
-    <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={onClose}>
+    <div style={lift.style} className="fixed inset-0 z-50 flex items-end justify-center" onClick={onClose}>
       <div style={{ background: 'rgba(0,0,0,0.5)' }} className="absolute inset-0" />
       <div
         ref={sheet.ref} {...sheet.handlers}
-        style={{ background: INK_2, ...sheet.style }}
+        style={{ background: INK_2, ...sheet.style, ...lift.sheetMax }}
         className="relative w-full max-w-md rounded-t-xl px-4 pt-4 pb-6 max-h-[70vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
